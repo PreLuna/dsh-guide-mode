@@ -1,6 +1,6 @@
 /** Test-only good and load-failing manager candidates; production stays 1.1.0. */
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readJson } from '../install.js'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -10,7 +10,8 @@ mkdirSync(output, { recursive: true })
 for (const [kind, version] of [['good', '1.1.1'], ['broken', '1.1.2']]) {
   const source = join(output, kind)
   for (const name of ['guide-manager', 'guide-preset', 'guide-shield', 'guide-admission', 'guide-panel', 'guide-sidebar-adapter', 'guide-goal-adapter']) {
-    cpSync(join(root, name), join(source, name), { recursive: true, filter: (path) => !path.split(sep).some((part) => ['node_modules', 'test', 'scripts', '.git'].includes(part)) })
+    const from = join(root, name)
+    cpSync(from, join(source, name), { recursive: true, filter: (path) => !relative(from, path).split(sep).some((part) => ['node_modules', 'test', 'scripts', '.git'].includes(part)) })
   }
   const path = join(source, 'guide-manager/package.json')
   writeFileSync(path, `${JSON.stringify({ ...readJson(path), version }, null, 2)}\n`)

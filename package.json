@@ -10,6 +10,8 @@
   "scripts": {
     "test": "node scripts/test.mjs",
     "build:check": "node guide-sidebar-adapter/scripts/build.mjs --check",
+    "engine:sync": "node scripts/sync-guide-engine.mjs",
+    "engine:check": "node scripts/sync-guide-engine.mjs --check",
     "doctor": "node scripts/workspace.mjs doctor",
     "repo:check": "node scripts/check-repository.mjs",
     "pack:local": "node scripts/package-local.mjs",
