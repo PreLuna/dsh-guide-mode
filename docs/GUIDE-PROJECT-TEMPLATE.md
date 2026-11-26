@@ -196,7 +196,7 @@
 | `workItems` | array | 是 | 见 2.3；id 唯一 |
 | `decisions` | array | 是 | 见 2.4；id 唯一 |
 | `unknowns` | array | 是 | 见 2.5；id 唯一 |
-| `next` | object | 是 | 见 2.6；`workItemId` 必须存在 |
+| `next` | object \| null | 是 | 见 2.6；对象时 `workItemId` 必须存在；`null` 表示没有当前可行动下一步，必须与旧动作一起清除 |
 | `basis` | object | 是 | 见 2.7 |
 | `conflicts` | array | 否 | 冲突记录；只追加，保持 `status: open` 直到用户确认 |
 | `skillEvents` | array | 否 | 技能事件；见 2.8 |
@@ -290,6 +290,8 @@
 
 ### 2.6 `next`
 
+`next` 可以是对象或 `null`。对象形状：
+
 ```json
 {
   "workItemId": "W1",
@@ -310,6 +312,7 @@
 }
 ```
 
+- `next=null` 表示本轮没有当前可行动下一步；必须同时清除旧动作，不能保留失效建议。具体是完成、等待还是暂缓，由 `guide_next` 的状态说明，不得用占位任务冒充。
 - `action` 必须是一个下一步，不是一串任务。
 - `needsDecision=true` 时，指导必须先问用户，再继续。
 - `needsDecision=false` 时，`question` / `options` / `recommended` 可省略。
@@ -345,7 +348,9 @@
   - `observedThrough.at`：实际读到了哪个会话、哪一轮、哪些文件；
   - `evidenceCheckedAt`：文件证据/hash 最近一次核对的时间。
 - **不要用 `updatedAt` 当事实覆盖**：文件刚保存，只说明写了一次，不代表看到了主会话刚完成的工作。
-- V1 **不读父会话后续轮次**；`inheritedEventCount` 是线程创建时继承的事件数，用于说明“我看到哪”。主会话手工创建时可以是 `0`。
+- V1 **不读父会话后续轮次**；新指导会话可使用创建前已完成的父会话轮次，已经打开的指导会话不自动同步创建后的父会话轮次。`inheritedEventCount` 是线程创建时继承的事件数，用于说明“我看到哪”。主会话手工创建时可以是 `0`。
+- **当前会话创建时间**由宿主会话元数据提供（DSH 为 epoch 毫秒，适配层转 ISO）；缺失时 `coverage=unknown`。不要把简报里保存的 `basis.threadCreatedAt` 当作当前会话时间。
+- `record_observation` 在真正读过会话/文件/命令后写入 `observedThrough`（适配层注入当前会话 id/时间）；`sources` 必填，`evidenceChecked=true` 才更新 `evidenceCheckedAt`。普通保存、状态更新或 refresh 不自动推进事实覆盖。
 - `stale` 表示**证据可能过期**：项目文件中的文件证据 hash 变化、用户明确说“情况变了”时置位；`stale=true` 时 `guide_next` 必须先 `guide_brief refresh`。
 - `coverage` 表示**事实覆盖与线程的关系**（不是过期）：
   - `current`：`observedThrough.at` 与线程创建时间一致；
@@ -538,7 +543,8 @@ return { ok: false, code: "GUIDE_VERSION_CONFLICT" }
   - 其余（全部已验证/范围外）→ `conclude=true`；
   - **不能**把“工作项还没开始，只是前置未满足”判成结束。
 - `skill` 只做建议，不加载；`mode` 由技能策略决定（见第 6 节）。
-- 更新 `next` 字段并写入（合并算法）。
+- 更新 `next` 字段并写入（合并算法）；没有 eligible 时写 `next:null`，不能保留旧动作。
+- 返回 `next=null` 时，工具输出要区分 `needsSetup` / `needsConditions` / `paused` / `conclude`：`conclude` 是完成结论，不能统一写“不要把它当作完成”；其他状态也不能伪装成完成。
 - 返回 `decision.needed=true` 时，指导必须先问用户，不能直接执行。
 
 ### 4.3 `guide_prepare`
@@ -615,7 +621,7 @@ return { ok: false, code: "GUIDE_VERSION_CONFLICT" }
 
 ```jsonc
 {
-  "action": "set_status|add_evidence|verify|add_decision|add_unknown|resolve_unknown|set_focus|add_work_item|set_authorization|record_skill",
+  "action": "set_status|add_evidence|verify|add_decision|add_unknown|resolve_unknown|set_focus|record_observation|add_work_item|set_authorization|record_skill",
   "expectedVersion": 3,
   "userApproved": false,       // add_work_item 必须 true
   "payload": { /* 按 action 变化 */ }
@@ -639,6 +645,7 @@ return { ok: false, code: "GUIDE_VERSION_CONFLICT" }
 | `add_unknown` | question, affects | status=open | — |
 | `resolve_unknown` | id, resolution | status=resolved | `GUIDE_UNKNOWN_NOT_FOUND` |
 | `set_focus` | id \| null | id 必须存在 | `GUIDE_WORK_ITEM_NOT_FOUND` |
+| `record_observation` | sources:string[], evidenceChecked? | 记录本轮实际读取的会话/文件/命令来源；`sources` 非空；只有 `evidenceChecked=true` 才写 `evidenceCheckedAt`；时间/会话 id 由适配层补，不允许只推时间 | `GUIDE_OBSERVATION_INVALID` |
 | `add_work_item` | title, why, userApproved, parentWorkItemId?, scopeExpansion? | 扩大范围必须用户确认；已授权父工作项内的普通拆分不需逐项确认；自动生成 W id | `GUIDE_USER_APPROVAL_REQUIRED` |
 | `set_authorization` | id, granted, scope, grantedBy | 授权是任务级，不是技能级；scope = none/read/write/execute | `GUIDE_AUTHORIZATION_INVALID` |
 | `record_skill` | workItemId, skill, phase, ref? | 分别记录 prepared/requested/loaded/executed/verified/failed | `GUIDE_SKILL_EVENT_INVALID` |

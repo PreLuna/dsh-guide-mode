@@ -53,7 +53,16 @@ export function createNextTool(deps) {
           return [{ type: 'text', text: value.message ?? '先更新依据，再推荐下一步。' }]
         }
         if (value.next === undefined) {
-          return [{ type: 'text', text: `${value.reason ?? '没有可行动的下一步。'}\n不要把它当作完成；按 ${value.status} 处理并如实告诉用户。` }]
+          const text = value.status === 'concluded'
+            ? `${value.reason ?? '本轮范围已完成，没有可行动的下一步。'}\n这是完成结论，不是失败；不要为了继续而新增工作项或 current 未决问题。`
+            : value.status === 'needs-conditions'
+              ? `${value.reason ?? '有工作项，但前置条件未满足。'}\n补条件或等待；不要当作项目完成，也不要新造任务。`
+              : value.status === 'paused'
+                ? `${value.reason ?? '用户暂缓了当前工作。'}\n保持暂停；不要另造任务绕过。`
+                : value.status === 'needs-setup'
+                  ? `${value.reason ?? '还没有形成工作项。'}\n先澄清目标/范围并形成草案，不要声称项目完成。`
+                  : `${value.reason ?? '没有当前可行动事项。'}\n按 ${value.status} 处理并如实告诉用户，不要遗留旧下一步。`
+          return [{ type: 'text', text }]
         }
         const lines = [`建议下一步：${value.next.action}（工作项 ${value.next.workItemId}）`, `为什么：${value.next.why}`, `完成标准：${value.next.criteria}`]
         if (value.waiting?.length) lines.push(`现在不做：${value.waiting.map((entry) => `${entry.id}（${entry.reason}）`).join('；')}`)
@@ -67,7 +76,7 @@ export function createNextTool(deps) {
         if (!record.exists) {
           return { status: 'missing', message: '没有项目简报；先 guide_brief(init)。' }
         }
-        const fresh = await store.freshness(record)
+        const fresh = await store.freshness(record, exec)
         if (fresh.stale) {
           return { status: 'needs-refresh', message: `依据可能过期：${fresh.staleReason ?? '先 guide_brief(refresh)'}` }
         }
@@ -100,7 +109,12 @@ export function createNextTool(deps) {
             reason: result.reason,
           }
         }
-        rememberState(cache, exec, record.state)
+        const cleared = await store.update(exec, {
+          action: 'set_next',
+          payload: { next: null },
+          expectedVersion: record.state.version,
+        })
+        rememberState(cache, exec, cleared.state)
         return {
           status: result.needsSetup ? 'needs-setup' : result.needsConditions ? 'needs-conditions' : result.paused ? 'paused' : result.conclude ? 'concluded' : 'waiting',
           alternatives: [],

@@ -254,7 +254,7 @@ export function reconcileNext(state) {
   if (!unknownInactive && (current === undefined || !inactive(current))) return state
 
   const result = selectNext(state)
-  if (result.next === null) return state
+  if (result.next === null) return { ...state, next: null }
   const nextState = { ...state, next: result.next }
   if (unknownInactive || focus === undefined || inactive(focus)) {
     nextState.currentFocus = result.next.workItemId

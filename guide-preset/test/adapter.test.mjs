@@ -85,7 +85,7 @@ function createHarness(options = {}) {
   }
   apply(ctx, options.config ?? {})
   const cwd = mkdtempSync(join(tmpdir(), 'guide-adapter-'))
-  const session = { header: { cwd, id: 'session-guide' }, seq: 10 }
+  const session = { header: { cwd, id: 'session-guide', createdAt: Date.parse('2026-11-25T10:00:00Z') }, seq: 10 }
   const exec = { agent: { session } }
   return { fs, tools, contexts, ctx, cwd, session, exec }
 }
@@ -363,4 +363,56 @@ test('a sandbox denial is surfaced verbatim instead of looking like no next step
   assert.match(next.message, /FS_SANDBOX_DENIED/)
   const rendered = harness.tools.get('guide_next').output.render({}, next).map((part) => part.text).join('\n')
   assert.match(rendered, /FS_SANDBOX_DENIED/)
+})
+
+test('guide_next clears the old next and reports completion when only verified work remains', async () => {
+  const harness = createHarness()
+  await call(harness, 'guide_brief', { action: 'init' })
+  await call(harness, 'guide_update', {
+    action: 'add_evidence',
+    payload: { id: 'W1', evidence: { kind: 'command', ref: 'npm test' } },
+  })
+  await call(harness, 'guide_update', {
+    action: 'verify',
+    payload: { id: 'W1', result: 'passed', method: 'command', evidenceRefs: ['npm test'] },
+  })
+  const state = storedState(harness)
+  assert.equal(state.workItems[0].status, 'verified')
+  assert.equal(state.next, null)
+
+  const next = await call(harness, 'guide_next', {})
+  assert.equal(next.status, 'concluded')
+  assert.equal(next.conclude, true)
+  const after = storedState(harness)
+  assert.equal(after.next, null)
+  assert.doesNotMatch(after.next === null ? JSON.stringify(after.next) : '', /继续/)
+  const brief = await call(harness, 'guide_brief', { action: 'read' })
+  assert.match(brief.humanBrief, /暂无下一步/)
+  const rendered = harness.tools.get('guide_next').output.render({}, next).map((part) => part.text).join('\n')
+  assert.match(rendered, /完成结论/)
+  assert.doesNotMatch(rendered, /不要把它当作完成/)
+})
+
+test('record_observation updates sources and only claims evidence when asked', async () => {
+  const harness = createHarness()
+  await call(harness, 'guide_brief', { action: 'init' })
+  const observed = await call(harness, 'guide_update', {
+    action: 'record_observation',
+    payload: { sources: ['session parent turn 2', 'docs/a.md'], evidenceChecked: true },
+  })
+  assert.equal(observed.ok, true)
+  const state = storedState(harness)
+  assert.deepEqual(state.basis.observedThrough.sources, ['session parent turn 2', 'docs/a.md'])
+  assert.equal(state.basis.observedThrough.sessionId, 'session-guide')
+  assert.ok(state.basis.evidenceCheckedAt)
+  assert.equal(state.basis.coverage, 'current')
+})
+
+test('missing session createdAt is reported as unknown, never borrowed from the brief', async () => {
+  const harness = createHarness()
+  harness.session.header.createdAt = undefined
+  await call(harness, 'guide_brief', { action: 'init' })
+  const read = await call(harness, 'guide_brief', { action: 'read' })
+  assert.equal(read.freshness.coverage, 'unknown')
+  assert.match(read.freshness.warnings.join('\n'), /缺少当前会话创建时间/)
 })

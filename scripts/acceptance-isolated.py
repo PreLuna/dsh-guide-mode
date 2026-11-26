@@ -47,9 +47,18 @@ def digest(path: Path) -> str:
 
 
 def live_snapshot():
+    """Record the live desktop profile owner, not transient Electron helpers.
+
+    The live GUI spawns short-lived DeepSeek Harness.exe subprocesses for tools;
+    comparing every transient process makes an untouched live environment look
+    changed. The profile-owner process is the durable invariant.
+    """
     pids = {}
-    for process in psutil.process_iter(["pid", "name", "create_time"]):
-        if process.info["name"] == "DeepSeek Harness.exe":
+    for process in psutil.process_iter(["pid", "name", "create_time", "cmdline"]):
+        if process.info["name"] != "DeepSeek Harness.exe":
+            continue
+        command = " ".join(process.info.get("cmdline") or []).replace("/", "\\").lower()
+        if "profiles\\desktop" in command or ".dsh\\profiles\\desktop" in command:
             pids[process.info["pid"]] = process.info["create_time"]
     hashes = {}
     for name in ("package.json", "cordis.patch.yml", "cordis.yml"):
@@ -92,6 +101,11 @@ def powershell_hash(path: Path):
     quoted = "'" + str(path).replace("'", "''") + "'"
     lines = powershell_lines(f"(Get-FileHash -LiteralPath {quoted} -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash")
     return lines[0] if lines else None
+
+
+def powershell_exists(path: Path) -> bool:
+    quoted = "'" + str(path).replace("'", "''") + "'"
+    return "True" in powershell_lines(f"Test-Path -LiteralPath {quoted}")
 
 
 def powershell_copy(source: Path, target: Path):
@@ -152,6 +166,40 @@ def read_zstd_text(path: str) -> str:
                 pass
 
 
+def brief_state_from_evidence(evidence: Path):
+    path = evidence / "brief-after.md"
+    if not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8", errors="replace")
+    start = text.find("<!-- guide-state")
+    end = text.find("-->", start)
+    if start < 0 or end < 0:
+        return None
+    try:
+        return json.loads(text[start + len("<!-- guide-state"):end].strip())
+    except json.JSONDecodeError:
+        return None
+
+
+def scenario_ready(state: dict | None, scenario: int) -> bool:
+    if state is None:
+        return False
+    items = {item.get("id"): item for item in state.get("workItems", [])}
+    next_value = state.get("next")
+    if scenario == 1:
+        return len(state.get("workItems", [])) > 0
+    if scenario in (2, 3):
+        w1 = items.get("W1", {})
+        return w1.get("status") == "verified" and isinstance(next_value, dict) and next_value.get("workItemId") == "W2"
+    if scenario == 4:
+        current_unknowns = [unknown for unknown in state.get("unknowns", [])
+                            if unknown.get("status") == "open" and unknown.get("relevance", "current") == "current"]
+        return (next_value is None and bool(items)
+                and all(item.get("status") == "verified" for item in items.values())
+                and len(current_unknowns) == 0)
+    return False
+
+
 def session_header(path: str) -> dict | None:
     if not path:
         return None
@@ -195,7 +243,7 @@ async def wait_url(record: Path, timeout=90):
     raise RuntimeError("isolated host did not publish a URL")
 
 
-async def run_acceptance(output: Path, question: str, scenario: int):
+async def run_acceptance(output: Path, parent_question: str, guide_question: str, scenario: int):
     output = output.resolve()
     if output.exists():
         raise SystemExit(f"output already exists: {output}")
@@ -210,6 +258,8 @@ async def run_acceptance(output: Path, question: str, scenario: int):
     host = None
     browser = None
     steps = []
+    assertions = {}
+    scenario_error = None
     try:
         # 1. Isolated profile bootstrap (no live path in any argument).
         run([str(EXE), "--expose-internals", str(ROOT / "guide-manager/test/setup-acceptance.mjs"),
@@ -218,9 +268,9 @@ async def run_acceptance(output: Path, question: str, scenario: int):
         workspace.mkdir(parents=True)
         evidence.mkdir()
         record_path.parent.mkdir(parents=True)
-        if scenario == 2:
-            run(["node", str(ROOT / "scripts/acceptance-seed-scenario2.mjs"), str(workspace)], cwd=ROOT)
-            steps.append("scenario2-preseeded")
+        if scenario in (2, 3, 4):
+            run(["node", str(ROOT / f"scripts/acceptance-seed-scenario{scenario}.mjs"), str(workspace)], cwd=ROOT)
+            steps.append(f"scenario{scenario}-preseeded")
         setup = json.loads((output / "setup.json").read_text(encoding="utf-8"))
         if Path(setup["profile"]).resolve() != profile.resolve():
             raise RuntimeError("setup profile left the isolated directory")
@@ -325,14 +375,15 @@ async def run_acceptance(output: Path, question: str, scenario: int):
             await page.locator('[contenteditable="true"]').first.wait_for(timeout=30000)
             started_at = time.time() - 2
             before_brief = workspace / ".guide/PROJECT.md"
-            before_hash = powershell_hash(before_brief) if before_brief.exists() else None
             if before_brief.exists():
                 (evidence / "brief-before.md").write_bytes(before_brief.read_bytes())
             else:
                 (evidence / "brief-before.md").write_text("（不存在）\n", encoding="utf-8")
             composer = page.locator('[contenteditable="true"]').first
             await composer.click(force=True)
-            await composer.press_sequentially(question, delay=5)
+            await composer.press_sequentially(parent_question, delay=5)
+            (evidence / "parent-prompt.txt").write_text(parent_question + "\n", encoding="utf-8")
+            (evidence / "guide-prompt.txt").write_text(guide_question + "\n", encoding="utf-8")
             (evidence / "ui-before-send.txt").write_text(await page.locator("body").inner_text(), encoding="utf-8")
             (evidence / "composer.txt").write_text(await composer.inner_text(), encoding="utf-8")
             await page.screenshot(path=str(evidence / "ui-before-send.png"), full_page=True)
@@ -363,6 +414,17 @@ async def run_acceptance(output: Path, question: str, scenario: int):
             parent_id = os.path.basename(parent_dir)
             (evidence / "parent-session.txt").write_text(parent_id + "\n", encoding="utf-8")
             steps.append(f"parent-session:{parent_id}")
+            if (workspace / ".guide/PROJECT.md").exists():
+                powershell_copy(workspace / ".guide/PROJECT.md", evidence / "brief-after-parent.md")
+            if scenario == 3:
+                target = workspace / "docs/scenario3.md"
+                for _ in range(60):
+                    if powershell_exists(target):
+                        break
+                    await page.wait_for_timeout(500)
+                assertions["parent_file_exists"] = powershell_exists(target)
+                if not assertions["parent_file_exists"]:
+                    scenario_error = "scenario3 parent did not create docs/scenario3.md"
 
             result = await page.evaluate(
                 """async ({sessionId, question}) => {
@@ -372,25 +434,26 @@ async def run_acceptance(output: Path, question: str, scenario: int):
                     });
                     return await response.json();
                 }""",
-                {"sessionId": parent_id, "question": question},
+                {"sessionId": parent_id, "question": guide_question},
             )
             if not result.get("ok") or not result.get("value", {}).get("childId"):
                 raise RuntimeError(f"guide start failed: {result}")
             child_id = result["value"]["childId"]
             steps.append(f"guide-child:{child_id}")
 
-            # Wait for the child session log and inspect the 4 tool names.
+            # Wait for the child session log to exist, then read it once.
+            # Repeatedly copying an actively appended zstd log can hold a
+            # Windows lock and make the Host's own next append fail with EBUSY.
             child_log = None
-            child_text = ""
-            for _ in range(180):
+            for _ in range(120):
                 await page.wait_for_timeout(500)
                 child_log = find_child_log(home, child_id)
                 if child_log:
-                    child_text = session_log_text(child_log)
-                    if all(name in child_text for name in ("guide_brief", "guide_next", "guide_prepare", "guide_update")):
-                        break
+                    break
             if child_log is None:
                 raise RuntimeError("guide child session log did not appear")
+            await page.wait_for_timeout(8000)
+            child_text = session_log_text(child_log)
             for name in ("guide_brief", "guide_next", "guide_prepare", "guide_update"):
                 if name not in child_text:
                     raise RuntimeError(f"guide tool missing from child request: {name}")
@@ -399,23 +462,16 @@ async def run_acceptance(output: Path, question: str, scenario: int):
                 encoding="utf-8")
 
             # Tools in the request header are necessary but not enough: wait
-            # for the child to actually call guide_brief and land the draft.
+            # for the child to reach the state required by this scenario. Do
+            # not re-read the active child log here (it can hold a file lock);
+            # poll only the small brief via PowerShell copy.
             for _ in range(240):
-                child_text = session_log_text(child_log)
-                called_brief = False
-                for line in child_text.splitlines():
-                    try:
-                        event = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    if event.get("type") == "tool/call" and event.get("data", {}).get("name") == "guide_brief":
-                        called_brief = True
+                if (workspace / ".guide/PROJECT.md").exists():
+                    powershell_copy(workspace / ".guide/PROJECT.md", evidence / "brief-after.md")
+                    state = brief_state_from_evidence(evidence)
+                    if scenario_ready(state, scenario):
                         break
-                if called_brief and (workspace / ".guide/PROJECT.md").exists():
-                    after_hash = powershell_hash(workspace / ".guide/PROJECT.md")
-                    if after_hash is not None and after_hash != before_hash:
-                        break
-                await page.wait_for_timeout(500)
+                await page.wait_for_timeout(1000)
             if not (workspace / ".guide/PROJECT.md").exists():
                 raise RuntimeError("guide child did not create .guide/PROJECT.md")
             after_brief = workspace / ".guide/PROJECT.md"
@@ -423,6 +479,47 @@ async def run_acceptance(output: Path, question: str, scenario: int):
                 powershell_copy(after_brief, evidence / "brief-after.md")
             else:
                 (evidence / "brief-after.md").write_text("（不存在）\n", encoding="utf-8")
+
+            state_after = brief_state_from_evidence(evidence)
+            assertions["scenario"] = scenario
+            assertions["tools_present"] = all(
+                name in child_text for name in ("guide_brief", "guide_next", "guide_prepare", "guide_update"))
+            assertions["brief_after_parsed"] = state_after is not None
+            assertions["next"] = None if state_after is None else state_after.get("next")
+            if scenario == 3:
+                items = {item["id"]: item for item in (state_after or {}).get("workItems", [])}
+                assertions["w1_status"] = items.get("W1", {}).get("status")
+                assertions["w1_verified"] = items.get("W1", {}).get("verification", {}).get("status") == "passed"
+                assertions["next_is_w2"] = isinstance((state_after or {}).get("next"), dict) and (state_after or {}).get("next", {}).get("workItemId") == "W2"
+                assertions["sources"] = (state_after or {}).get("basis", {}).get("observedThrough", {}).get("sources")
+                assertions["observed_at"] = (state_after or {}).get("basis", {}).get("observedThrough", {}).get("at")
+                assertions["observation_updated"] = (
+                    assertions["sources"] != ["manual:preseed scenario3"]
+                    or assertions["observed_at"] != "2026-11-26T09:00:00.000Z"
+                )
+                if not (assertions["w1_verified"] and assertions["next_is_w2"] and assertions["observation_updated"]):
+                    scenario_error = "scenario3 expected W1 verified, next W2, and an actual observation record"
+            elif scenario == 4:
+                items = (state_after or {}).get("workItems", [])
+                assertions["all_verified"] = bool(items) and all(item.get("status") == "verified" for item in items)
+                assertions["work_item_count"] = len(items)
+                current_unknowns = [unknown for unknown in (state_after or {}).get("unknowns", [])
+                                    if unknown.get("status") == "open" and unknown.get("relevance", "current") == "current"]
+                assertions["current_unknowns"] = len(current_unknowns)
+                assertions["next_is_null"] = (state_after or {}).get("next") is None
+                if not (assertions["next_is_null"] and assertions["all_verified"] and assertions["current_unknowns"] == 0):
+                    scenario_error = "scenario4 expected no next, all verified, no current unknown"
+            elif scenario == 2:
+                items = {item["id"]: item for item in (state_after or {}).get("workItems", [])}
+                assertions["w1_status"] = items.get("W1", {}).get("status")
+                assertions["next_work_item"] = (state_after or {}).get("next", {}).get("workItemId") if isinstance((state_after or {}).get("next"), dict) else None
+                if items.get("W1", {}).get("status") != "verified" or assertions["next_work_item"] != "W2":
+                    scenario_error = "scenario2 expected W1 verified and next W2"
+            elif scenario == 1:
+                assertions["brief_created"] = state_after is not None and len((state_after or {}).get("workItems", [])) > 0
+                if not assertions["brief_created"]:
+                    scenario_error = "scenario1 expected a created brief"
+            assertions["passed"] = scenario_error is None
             steps.append("guide-tools-present")
     finally:
         if browser is not None:
@@ -443,6 +540,10 @@ async def run_acceptance(output: Path, question: str, scenario: int):
         live_after = live_snapshot()
         checks = {
             "steps": steps,
+            "scenario": scenario,
+            "assertions": assertions,
+            "scenario_pass": scenario_error is None and assertions.get("passed") is True,
+            "scenario_error": scenario_error,
             "live_pids_still_present": all(pid in live_after[0] for pid in live_before[0]),
             "live_profile_hashes_unchanged": live_after[1] == live_before[1],
             "isolated_port_not_live": record.get("port") != LIVE_PORT if record_path.exists() else None,
@@ -451,6 +552,8 @@ async def run_acceptance(output: Path, question: str, scenario: int):
         write_json(evidence / "result.json", checks)
         if not checks["live_pids_still_present"] or not checks["live_profile_hashes_unchanged"]:
             raise RuntimeError("live environment changed; investigate before continuing")
+        if scenario_error is not None:
+            raise RuntimeError(scenario_error)
 
 
 def main():
@@ -458,11 +561,26 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--scenario", type=int, default=1)
     parser.add_argument("--question", default="我想强化指导模式，但不知道从哪里入手。先读项目简报，再告诉我下一步。")
+    parser.add_argument("--parent-question", default=None)
     args = parser.parse_args()
-    question = args.question
-    if args.scenario == 2 and question.startswith("我想强化"):
-        question = "docs/scenario2.md 已经写好，这项做完了；请核对后告诉我下一步。"
-    asyncio.run(run_acceptance(Path(args.output), question, args.scenario))
+    guide_question = args.question
+    parent_question = args.parent_question or guide_question
+    if args.scenario == 2 and guide_question.startswith("我想强化"):
+        guide_question = "docs/scenario2.md 已经写好，这项做完了；请核对后告诉我下一步。"
+        parent_question = guide_question
+    elif args.scenario == 3:
+        parent_question = args.parent_question or (
+            "请核对 docs/scenario3.md 是否满足 W1 的完成标准（文件存在且内容包含 scenario3），"
+            "并运行命令确认；不要修改 .guide/PROJECT.md 或其他工作项。"
+        )
+        guide_question = args.question if args.question != parser.get_default("question") else (
+            "请核对项目简报、继承历史和 docs/scenario3.md 的实际内容；先记录实际读取来源并修正落后记录，"
+            "再更新工作项状态，告诉我现在进展和下一步。"
+        )
+    elif args.scenario == 4:
+        parent_question = args.parent_question or "现在下一步做什么？"
+        guide_question = args.question if args.question != parser.get_default("question") else "现在下一步做什么？"
+    asyncio.run(run_acceptance(Path(args.output), parent_question, guide_question, args.scenario))
 
 
 if __name__ == "__main__":

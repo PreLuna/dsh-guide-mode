@@ -237,3 +237,38 @@ test('requested and failed skill events are distinct from loaded', () => {
   assert.deepEqual(failed.skillEvents.map((event) => event.phase), ['requested', 'failed'])
   assert.equal(validateState(failed).ok, true)
 })
+
+test('set_next accepts null to clear a stale recommendation', () => {
+  const cleared = applyUpdate(baseState(), {
+    action: 'set_next',
+    payload: { next: null },
+  }, OPTIONS)
+  assert.equal(cleared.next, null)
+  assert.equal(validateState(cleared).ok, true)
+})
+
+test('record_observation records sources and distinguishes the evidence check', () => {
+  const observed = applyUpdate(baseState(), {
+    action: 'record_observation',
+    payload: { sources: ['session parent turn 2', 'docs/a.md'], evidenceChecked: true },
+  }, {
+    ...OPTIONS,
+    observed: { at: LATER, sessionId: 'child-session', threadCreatedAt: NOW },
+  })
+  assert.deepEqual(observed.basis.observedThrough.sources, ['session parent turn 2', 'docs/a.md'])
+  assert.equal(observed.basis.observedThrough.at, LATER)
+  assert.equal(observed.basis.observedThrough.sessionId, 'child-session')
+  assert.equal(observed.basis.evidenceCheckedAt, LATER)
+  assert.equal(observed.basis.coverage, 'current')
+  assert.equal(validateState(observed).ok, true)
+
+  const noEvidence = applyUpdate(baseState(), {
+    action: 'record_observation',
+    payload: { sources: ['session parent turn 2'] },
+  }, { ...OPTIONS, observed: { at: LATER, sessionId: 'child-session', threadCreatedAt: NOW } })
+  assert.equal(noEvidence.basis.evidenceCheckedAt, null)
+  assert.throws(() => applyUpdate(baseState(), {
+    action: 'record_observation',
+    payload: { sources: [] },
+  }, OPTIONS), (error) => error.code === 'GUIDE_OBSERVATION_INVALID')
+})

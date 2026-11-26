@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyUpdate, reconcileNext, selectNext, validateState } from '../core/index.js'
+import { applyUpdate, reconcileNext, renderDocument, selectNext, validateState } from '../core/index.js'
 import { NOW, baseState, withFocus, withItem } from '../test-fixtures/state.mjs'
 
 test('an open unknown comes before doing/todo', () => {
@@ -193,4 +193,21 @@ test('reconcileNext recomputes after the selected unknown is resolved', () => {
   assert.equal(reconciled.next.kind, 'continue')
   assert.equal(reconciled.next.workItemId, 'W1')
   assert.equal(reconciled.currentFocus, 'W1')
+})
+
+test('reconcileNext clears the old next when all work is verified', () => {
+  const state = baseState()
+  state.workItems[0].status = 'verified'
+  state.workItems[0].verification = { status: 'passed', checkedAt: NOW, method: 'command' }
+  state.workItems[0].evidence.push({ kind: 'command', ref: 'npm test', at: NOW })
+  state.workItems[1].status = 'verified'
+  state.workItems[1].verification = { status: 'passed', checkedAt: NOW, method: 'command' }
+  state.workItems[1].evidence.push({ kind: 'command', ref: 'npm test', at: NOW })
+  assert.equal(selectNext(state).next, null)
+  const reconciled = reconcileNext(state)
+  assert.equal(reconciled.next, null)
+  assert.equal(validateState(reconciled).ok, true)
+  const rendered = renderDocument(reconciled)
+  assert.match(rendered, /暂无下一步/)
+  assert.doesNotMatch(rendered, /继续基础工作/)
 })

@@ -167,10 +167,34 @@ export function applyUpdate(state, update, options) {
       break
     }
     case 'set_next': {
-      if (payload.next === null || typeof payload.next !== 'object' || Array.isArray(payload.next)) {
-        throw new GuideStateError('GUIDE_NEXT_INVALID', 'next must be an object')
+      if (payload.next !== null && (typeof payload.next !== 'object' || Array.isArray(payload.next))) {
+        throw new GuideStateError('GUIDE_NEXT_INVALID', 'next must be an object or null')
       }
-      next.next = structuredClone(payload.next)
+      next.next = payload.next === null ? null : structuredClone(payload.next)
+      break
+    }
+    case 'record_observation': {
+      const sources = payload.sources
+      if (!Array.isArray(sources) || sources.length === 0
+        || sources.some((source) => typeof source !== 'string' || source.trim() === '')) {
+        throw new GuideStateError('GUIDE_OBSERVATION_INVALID', 'sources must be a non-empty array of non-empty strings')
+      }
+      if (payload.evidenceChecked !== undefined && typeof payload.evidenceChecked !== 'boolean') {
+        throw new GuideStateError('GUIDE_OBSERVATION_INVALID', 'evidenceChecked must be a boolean when present')
+      }
+      const observed = options?.observed ?? {}
+      const at = isIsoTimestamp(observed.at) ? observed.at : now
+      const threadAt = observed.threadCreatedAt
+      next.basis.observedThrough = {
+        at,
+        sessionId: typeof observed.sessionId === 'string' ? observed.sessionId : null,
+        turnEndSeq: Number.isInteger(observed.turnEndSeq) && observed.turnEndSeq >= 0 ? observed.turnEndSeq : null,
+        sources: [...new Set(sources.map((source) => source.trim()))],
+      }
+      next.basis.coverage = isIsoTimestamp(threadAt) && Date.parse(threadAt) > Date.parse(at)
+        ? 'state-behind-thread'
+        : isIsoTimestamp(threadAt) ? 'current' : 'unknown'
+      if (payload.evidenceChecked === true) next.basis.evidenceCheckedAt = at
       break
     }
     case 'set_authorization': {

@@ -62,7 +62,7 @@ export function createBriefTool(deps) {
         if (args.action === 'init') {
           const result = await store.create(exec, { goal: args.goal, name: args.name })
           if (!result.created) {
-            const fresh = await store.freshness(result.record)
+            const fresh = await store.freshness(result.record, exec)
             rememberState(cache, exec, result.state)
             return { status: 'exists', path: cwdPath, version: result.state.version, humanBrief: result.human, freshness: { ...freshnessValue(fresh), evidenceCheckedAt: result.state.basis.evidenceCheckedAt }, warnings: validateState(result.state).warnings }
           }
@@ -98,7 +98,7 @@ export function createBriefTool(deps) {
             warnings: [],
           }
         }
-        const fresh = await store.freshness(record)
+        const fresh = await store.freshness(record, exec)
         rememberState(cache, exec, record.state)
         return {
           status: 'read',

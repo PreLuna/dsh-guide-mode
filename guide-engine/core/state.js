@@ -238,8 +238,9 @@ function validateSkillEvents(errors, events, workItemIds) {
 }
 
 function validateNext(errors, next, workItemIds) {
+  if (next === null) return
   if (!isObject(next)) {
-    error(errors, 'next', 'must be an object')
+    error(errors, 'next', 'must be an object or null')
     return
   }
   requiredString(errors, next.workItemId, 'next.workItemId', 'GUIDE_WORK_ITEM_NOT_FOUND')
@@ -480,6 +481,7 @@ function formatWorkItem(item) {
 }
 
 function formatNext(next) {
+  if (next === null) return '- **N1** 暂无下一步：没有登记为当前行动的工作；按 guide_next 的完成/等待/暂缓分类说明，不要把旧动作当作仍有效。'
   const decision = next.decision.needed
     ? `需要你决定：${next.decision.question}`
     : '不需要你决定'

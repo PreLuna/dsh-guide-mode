@@ -36,6 +36,25 @@ export function sessionIdOf(exec) {
   return typeof id === 'string' && id !== '' ? id : null
 }
 
+/**
+ * Current session's real creation time. DSH headers use epoch milliseconds;
+ * tests and other hosts may provide an ISO string. Never fall back to the
+ * brief's recorded thread time here: that is the previous writer's metadata.
+ * @param {object} exec tool execution snapshot.
+ * @returns {string|null}
+ */
+export function sessionCreatedAtOf(exec) {
+  const raw = sessionOf(exec)?.header?.createdAt
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return new Date(raw).toISOString()
+  }
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    const parsed = Date.parse(raw)
+    if (Number.isFinite(parsed)) return new Date(parsed).toISOString()
+  }
+  return null
+}
+
 function humanPart(state) {
   const text = renderDocument(state)
   const index = text.indexOf('<!-- guide-state')
@@ -92,11 +111,14 @@ export function createStore(ctx, config) {
     }
     const now = new Date().toISOString()
     const writerId = writerIdOf(exec)
+    const observed = updateInput.action === 'record_observation'
+      ? { at: now, sessionId: sessionIdOf(exec), threadCreatedAt: sessionCreatedAtOf(exec) }
+      : undefined
     const mine = applyUpdate(record.state, {
       action: updateInput.action,
       payload: updateInput.payload ?? {},
       userApproved: updateInput.userApproved === true,
-    }, { now, writerId })
+    }, { now, writerId, observed })
     const reconciled = reconcileNext(mine)
     try {
       await write(record, reconciled, exec)
@@ -163,7 +185,7 @@ export function createStore(ctx, config) {
       basis: {
         threadId: sessionId ?? 'unknown',
         writerKind: 'guide',
-        threadCreatedAt: now,
+        threadCreatedAt: sessionCreatedAtOf(exec) ?? now,
         inheritedEventCount: Number.isInteger(sessionOf(exec)?.seq) ? sessionOf(exec).seq : 0,
         observedThrough: {
           at: now,
@@ -214,14 +236,17 @@ export function createStore(ctx, config) {
     return hashes
   }
 
-  async function freshness(record) {
-    return computeFreshness(record.state, { evidenceHashes: await evidenceHashes(record) })
+  async function freshness(record, exec) {
+    return computeFreshness(record.state, {
+      evidenceHashes: await evidenceHashes(record),
+      threadCreatedAt: sessionCreatedAtOf(exec),
+    })
   }
 
   async function refresh(exec) {
     const record = await read(exec)
     if (!record.exists) throw new GuideStateError('GUIDE_STATE_MISSING', `project brief not found: ${config.statePath}`, 'statePath')
-    const fresh = await freshness(record)
+    const fresh = await freshness(record, exec)
     const now = new Date().toISOString()
     const next = structuredClone(record.state)
     next.version += 1

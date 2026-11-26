@@ -5,6 +5,10 @@ import { isIsoTimestamp } from './state.js'
 
 /**
  * Compare the project file with the current thread and re-check recorded file hashes.
+ * `threadCreatedAt` must be the current session's real creation time; it is
+ * deliberately not defaulted to the timestamp stored in the brief. Missing
+ * session metadata is reported as unknown coverage instead of pretending that
+ * the previous writer's observation describes this thread.
  * @param {object} state valid guide state.
  * @param {{threadCreatedAt?: string, evidenceHashes?: Record<string, string>}} [options]
  * @returns {{stale: boolean, staleReason: string|null, reasons: string[], coverage: string, warnings: string[]}}
@@ -23,7 +27,7 @@ export function computeFreshness(state, options = {}) {
     }
   }
 
-  const threadCreatedAt = options.threadCreatedAt ?? state.basis.threadCreatedAt
+  const threadCreatedAt = options.threadCreatedAt
   const observedAt = state.basis.observedThrough.at
   let coverage = 'unknown'
   if (isIsoTimestamp(threadCreatedAt) && isIsoTimestamp(observedAt)) {
@@ -36,8 +40,10 @@ export function computeFreshness(state, options = {}) {
   if (!COVERAGE.includes(coverage)) coverage = 'unknown'
 
   const warnings = []
-  if (coverage === 'state-behind-thread') {
-    warnings.push('线程比项目文件新：先根据继承历史更新项目简报，再推荐下一步')
+  if (!isIsoTimestamp(threadCreatedAt)) {
+    warnings.push('缺少当前会话创建时间：无法可靠判断简报是否落后，未知覆盖不能当作已核对')
+  } else if (coverage === 'state-behind-thread') {
+    warnings.push('线程比项目文件新：先根据继承历史核对并更新项目简报，再推荐下一步')
   } else if (coverage === 'thread-behind-state') {
     warnings.push('项目文件比线程新：文件里有本线程没看到的细节，推荐时要说明')
   }

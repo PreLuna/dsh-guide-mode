@@ -11,6 +11,7 @@ const ACTIONS = [
   'add_unknown',
   'resolve_unknown',
   'set_focus',
+  'record_observation',
   'add_work_item',
   'set_authorization',
   'record_skill',
@@ -25,6 +26,7 @@ const ALLOWED = {
   add_unknown: ['question', 'affects', 'relevance', 'at'],
   resolve_unknown: ['id', 'resolution'],
   set_focus: ['id'],
+  record_observation: ['sources', 'evidenceChecked'],
   add_work_item: ['title', 'why', 'completionCriteria', 'outcome', 'parentWorkItemId', 'goalRelevance', 'preconditions', 'authorization'],
   set_authorization: ['id', 'granted', 'scope', 'grantedBy', 'at', 'note'],
   record_skill: ['workItemId', 'skill', 'phase', 'ref', 'note', 'at'],
@@ -38,6 +40,7 @@ const CONTRACT_TEXT = [
   'add_decision {question, choice, rationale, decidedBy:"user|ai|shared"}；',
   'add_unknown {question, affects:"string", relevance?:"current|future", at?}；',
   'resolve_unknown {id, resolution}；set_focus {id|string|null}；',
+  'record_observation {sources:string[], evidenceChecked?:boolean}；sources 必填且非空，记录本轮实际读取的会话/文件/证据；不得用它只推进时间。',
   'add_work_item {title, why, completionCriteria?, outcome?, parentWorkItemId?, goalRelevance?, preconditions?, authorization?}（userApproved 在顶层）；',
   'set_authorization {id, granted:boolean, scope:"none|read|write|execute", grantedBy:"user|ai|shared", at?, note?}；',
   'record_skill {workItemId, skill, phase:"recommended|prepared|requested|loaded|executed|verified|failed", ref?, note?, at?}。',
@@ -130,6 +133,15 @@ const PAYLOAD_SCHEMA = {
     branch('set_focus：设置当前工作项，null 表示清空。', {
       id: STRING_OR_NULL('工作项 id 或 null。'),
     }),
+    branch('record_observation：记录本轮实际读取的依据，推进事实覆盖。', {
+      sources: {
+        type: 'array',
+        items: { type: 'string' },
+        required: true,
+        description: '本轮实际读取的会话/文件/命令/证据来源，至少一项；不能用它只推进时间。',
+      },
+      evidenceChecked: BOOLEAN('是否实际核对了文件/命令证据；true 时把 evidenceCheckedAt 记为本次观察时间。'),
+    }),
     branch('add_work_item：新增工作项。', {
       title: STRING('标题。', true),
       why: STRING('为什么需要它。', true),
@@ -188,6 +200,15 @@ function validatePayload(action, payload) {
   if (action === 'add_unknown' && typeof payload.affects !== 'string') {
     throw payloadError('add_unknown 的 affects 必须是字符串，不是数组')
   }
+  if (action === 'record_observation') {
+    if (!Array.isArray(payload.sources) || payload.sources.length === 0
+      || payload.sources.some((source) => typeof source !== 'string' || source.trim() === '')) {
+      throw payloadError('record_observation 的 sources 必须是非空字符串数组，记录实际读取的来源')
+    }
+    if (payload.evidenceChecked !== undefined && typeof payload.evidenceChecked !== 'boolean') {
+      throw payloadError('record_observation 的 evidenceChecked 必须是布尔值')
+    }
+  }
 }
 
 export function createUpdateTool(deps) {
@@ -198,6 +219,7 @@ export function createUpdateTool(deps) {
       '更新 .guide/PROJECT.md：状态、证据、验证、决策、未决、焦点、授权、技能事件。',
       '所有写操作走版本号 + 三向合并；expectedVersion 建议传，冲突会保留在 conflicts[]。',
       '合并成功不等于内容正确：done/verified 的工作项发生冲突或完成标准变化时会标 needs-review。',
+      'record_observation 只记录本轮实际读取的 sources；需要声称核对过证据时再传 evidenceChecked=true。',
       'payload 的字段按 action 严格区分，不能使用同义字段；详见参数 schema 和 description。',
       'add_work_item：扩大范围必须 userApproved=true；已授权父工作项内的普通拆分用 parentWorkItemId，不必逐项确认。',
     ].join(''),
