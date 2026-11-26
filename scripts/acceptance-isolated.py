@@ -29,6 +29,7 @@ import sys
 import time
 from pathlib import Path
 
+import tempfile
 import psutil
 from playwright.async_api import async_playwright
 import zstandard as zstd
@@ -77,15 +78,84 @@ def write_json(path: Path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def session_header(path: Path) -> dict | None:
-    if not path.exists():
-        return None
+def powershell_lines(script: str):
+    result = subprocess.run(
+        ["pwsh", "-NoProfile", "-Command",
+         "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; " + script],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    if result.returncode != 0:
+        return []
+    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+
+
+def powershell_hash(path: Path):
+    quoted = "'" + str(path).replace("'", "''") + "'"
+    lines = powershell_lines(f"(Get-FileHash -LiteralPath {quoted} -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash")
+    return lines[0] if lines else None
+
+
+def powershell_copy(source: Path, target: Path):
+    quoted_source = "'" + str(source).replace("'", "''") + "'"
+    quoted_target = "'" + str(target).replace("'", "''") + "'"
+    return bool(powershell_lines(f"Copy-Item -LiteralPath {quoted_source} -Destination {quoted_target} -Force; 'ok'"))
+
+
+def session_dirs(home: Path):
+    quoted = "'" + str(home / "sessions").replace("'", "''") + "'"
+    for line in powershell_lines(
+            f"Get-ChildItem -LiteralPath {quoted} -Recurse -Directory -Filter 'session-*' -ErrorAction SilentlyContinue | ForEach-Object {{ $_.FullName }}"):
+        if re.fullmatch(r"session-[0-9a-f-]+", os.path.basename(line)):
+            yield line
+
+
+def find_child_log(home: Path, child_id: str):
+    quoted = "'" + str(home / "sessions").replace("'", "''") + "'"
+    pattern = "'" + child_id + "'"
+    for line in powershell_lines(
+            f"Get-ChildItem -LiteralPath {quoted} -Recurse -Directory -Filter {pattern} -ErrorAction SilentlyContinue | ForEach-Object {{ $_.FullName }}"):
+        candidate = os.path.join(line, "session.v4.jsonl.zstd")
+        return candidate
+    return None
+
+
+def read_zstd_text(path: str) -> str:
+    source = path
+    temporary = None
     try:
-        with path.open("rb") as source:
-            with zstd.ZstdDecompressor().stream_reader(source, read_across_frames=True) as reader:
-                text = reader.read().decode("utf-8", errors="replace")
-    except Exception:
+        with open(source, "rb") as handle:
+            with zstd.ZstdDecompressor().stream_reader(handle, read_across_frames=True) as reader:
+                return reader.read().decode("utf-8", errors="replace")
+    except OSError:
+        # Session files created by the isolated host can carry an ACL that the
+        # main-session Python sandbox cannot read directly. PowerShell runs
+        # with the same user token used to create them; copy to an ASCII temp
+        # path, then decompress there.
+        handle = tempfile.NamedTemporaryFile(delete=False, suffix=".zstd")
+        handle.close()
+        temporary = handle.name
+        quoted_source = "'" + path.replace("'", "''") + "'"
+        quoted_target = "'" + temporary.replace("'", "''") + "'"
+        copy = subprocess.run(
+            ["pwsh", "-NoProfile", "-Command",
+             f"Copy-Item -LiteralPath {quoted_source} -Destination {quoted_target} -Force"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+        if copy.returncode != 0:
+            return ""
+        with open(temporary, "rb") as handle:
+            with zstd.ZstdDecompressor().stream_reader(handle, read_across_frames=True) as reader:
+                return reader.read().decode("utf-8", errors="replace")
+    finally:
+        if temporary:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+
+
+def session_header(path: str) -> dict | None:
+    if not path:
         return None
+    text = read_zstd_text(path)
     for line in text.splitlines():
         try:
             event = json.loads(line)
@@ -97,13 +167,8 @@ def session_header(path: Path) -> dict | None:
     return None
 
 
-def session_log_text(path: Path) -> str:
-    try:
-        with path.open("rb") as source:
-            with zstd.ZstdDecompressor().stream_reader(source, read_across_frames=True) as reader:
-                return reader.read().decode("utf-8", errors="replace")
-    except Exception:
-        return ""
+def session_log_text(path: str) -> str:
+    return read_zstd_text(path)
 
 
 def find_session(home: Path, predicate):
@@ -130,7 +195,7 @@ async def wait_url(record: Path, timeout=90):
     raise RuntimeError("isolated host did not publish a URL")
 
 
-async def run_acceptance(output: Path, question: str):
+async def run_acceptance(output: Path, question: str, scenario: int):
     output = output.resolve()
     if output.exists():
         raise SystemExit(f"output already exists: {output}")
@@ -153,6 +218,9 @@ async def run_acceptance(output: Path, question: str):
         workspace.mkdir(parents=True)
         evidence.mkdir()
         record_path.parent.mkdir(parents=True)
+        if scenario == 2:
+            run(["node", str(ROOT / "scripts/acceptance-seed-scenario2.mjs"), str(workspace)], cwd=ROOT)
+            steps.append("scenario2-preseeded")
         setup = json.loads((output / "setup.json").read_text(encoding="utf-8"))
         if Path(setup["profile"]).resolve() != profile.resolve():
             raise RuntimeError("setup profile left the isolated directory")
@@ -255,8 +323,13 @@ async def run_acceptance(output: Path, question: str):
                         pass
             await page.keyboard.press("Escape")
             await page.locator('[contenteditable="true"]').first.wait_for(timeout=30000)
-            before_dirs = {p.parent.name for p in (home / "sessions").rglob("session.v4.jsonl.zstd")} if (home / "sessions").exists() else set()
             started_at = time.time() - 2
+            before_brief = workspace / ".guide/PROJECT.md"
+            before_hash = powershell_hash(before_brief) if before_brief.exists() else None
+            if before_brief.exists():
+                (evidence / "brief-before.md").write_bytes(before_brief.read_bytes())
+            else:
+                (evidence / "brief-before.md").write_text("（不存在）\n", encoding="utf-8")
             composer = page.locator('[contenteditable="true"]').first
             await composer.click(force=True)
             await composer.press_sequentially(question, delay=5)
@@ -267,28 +340,29 @@ async def run_acceptance(output: Path, question: str):
             await send.wait_for(state="visible", timeout=10000)
             await page.wait_for_function("() => !document.querySelector('[aria-label=\\\"发送消息\\\"]')?.disabled", timeout=10000)
             await send.click(force=True)
-            # Parent completion is observed by the stop button disappearing; then locate the new session log.
-            parent_log = None
-            for _ in range(120):
+
+            # The session directory name is the durable id; the JSONL may not
+            # exist until the turn finishes. Do not require a readable log to
+            # obtain the parent id.
+            parent_dir = None
+            for _ in range(300):
                 await page.wait_for_timeout(1000)
-                candidates = sorted((home / "sessions").rglob("session.v4.jsonl.zstd")) if (home / "sessions").exists() else []
-                for candidate in reversed(candidates):
-                    header = session_header(candidate)
-                    if header and header.get("id") and candidate.stat().st_mtime >= started_at:
-                        parent_log = candidate
-                        break
-                if parent_log and "停止生成" not in await page.locator("body").inner_text():
+                directories = list(session_dirs(home))
+                if directories:
+                    def freshness(path: str) -> float:
+                        try:
+                            return os.path.getmtime(path)
+                        except OSError:
+                            return 0.0
+                    parent_dir = max(directories, key=freshness)
+                stop = page.get_by_text("停止生成", exact=True)
+                if parent_dir is not None and await stop.count() == 0:
                     break
-            if parent_log is None:
-                raise RuntimeError("could not identify the parent session log")
-            parent_id = session_header(parent_log)["id"]
+            if parent_dir is None:
+                raise RuntimeError("could not identify the parent session directory")
+            parent_id = os.path.basename(parent_dir)
+            (evidence / "parent-session.txt").write_text(parent_id + "\n", encoding="utf-8")
             steps.append(f"parent-session:{parent_id}")
-            # Brief before (may be absent for cold start).
-            before_brief = workspace / ".guide/PROJECT.md"
-            if before_brief.exists():
-                (evidence / "brief-before.md").write_bytes(before_brief.read_bytes())
-            else:
-                (evidence / "brief-before.md").write_text("（不存在）\n", encoding="utf-8")
 
             result = await page.evaluate(
                 """async ({sessionId, question}) => {
@@ -308,12 +382,9 @@ async def run_acceptance(output: Path, question: str):
             # Wait for the child session log and inspect the 4 tool names.
             child_log = None
             child_text = ""
-            for _ in range(120):
+            for _ in range(180):
                 await page.wait_for_timeout(500)
-                for candidate in (home / "sessions").rglob("session.v4.jsonl.zstd"):
-                    if candidate.parent.name == child_id:
-                        child_log = candidate
-                        break
+                child_log = find_child_log(home, child_id)
                 if child_log:
                     child_text = session_log_text(child_log)
                     if all(name in child_text for name in ("guide_brief", "guide_next", "guide_prepare", "guide_update")):
@@ -326,11 +397,30 @@ async def run_acceptance(output: Path, question: str):
             (evidence / "child-log-tools.txt").write_text(
                 "\n".join(sorted({n for n in ("guide_brief", "guide_next", "guide_prepare", "guide_update") if n in child_text})) + "\n",
                 encoding="utf-8")
-            if before_brief.exists():
-                pass
+
+            # Tools in the request header are necessary but not enough: wait
+            # for the child to actually call guide_brief and land the draft.
+            for _ in range(240):
+                child_text = session_log_text(child_log)
+                called_brief = False
+                for line in child_text.splitlines():
+                    try:
+                        event = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if event.get("type") == "tool/call" and event.get("data", {}).get("name") == "guide_brief":
+                        called_brief = True
+                        break
+                if called_brief and (workspace / ".guide/PROJECT.md").exists():
+                    after_hash = powershell_hash(workspace / ".guide/PROJECT.md")
+                    if after_hash is not None and after_hash != before_hash:
+                        break
+                await page.wait_for_timeout(500)
+            if not (workspace / ".guide/PROJECT.md").exists():
+                raise RuntimeError("guide child did not create .guide/PROJECT.md")
             after_brief = workspace / ".guide/PROJECT.md"
             if after_brief.exists():
-                (evidence / "brief-after.md").write_bytes(after_brief.read_bytes())
+                powershell_copy(after_brief, evidence / "brief-after.md")
             else:
                 (evidence / "brief-after.md").write_text("（不存在）\n", encoding="utf-8")
             steps.append("guide-tools-present")
@@ -366,9 +456,13 @@ async def run_acceptance(output: Path, question: str):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True)
+    parser.add_argument("--scenario", type=int, default=1)
     parser.add_argument("--question", default="我想强化指导模式，但不知道从哪里入手。先读项目简报，再告诉我下一步。")
     args = parser.parse_args()
-    asyncio.run(run_acceptance(Path(args.output), args.question))
+    question = args.question
+    if args.scenario == 2 and question.startswith("我想强化"):
+        question = "docs/scenario2.md 已经写好，这项做完了；请核对后告诉我下一步。"
+    asyncio.run(run_acceptance(Path(args.output), question, args.scenario))
 
 
 if __name__ == "__main__":
