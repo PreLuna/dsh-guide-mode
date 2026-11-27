@@ -10,7 +10,7 @@ import { isIsoTimestamp } from './state.js'
  * session metadata is reported as unknown coverage instead of pretending that
  * the previous writer's observation describes this thread.
  * @param {object} state valid guide state.
- * @param {{threadCreatedAt?: string, evidenceHashes?: Record<string, string>}} [options]
+ * @param {{threadCreatedAt?: string, sessionId?: string|null, evidenceHashes?: Record<string, string>}} [options]
  * @returns {{stale: boolean, staleReason: string|null, reasons: string[], coverage: string, warnings: string[]}}
  */
 export function computeFreshness(state, options = {}) {
@@ -29,11 +29,16 @@ export function computeFreshness(state, options = {}) {
 
   const threadCreatedAt = options.threadCreatedAt
   const observedAt = state.basis.observedThrough.at
+  const observedSessionId = state.basis.observedThrough.sessionId
+  const sameSession = typeof options.sessionId === 'string'
+    && typeof observedSessionId === 'string'
+    && options.sessionId === observedSessionId
   let coverage = 'unknown'
   if (isIsoTimestamp(threadCreatedAt) && isIsoTimestamp(observedAt)) {
     const threadTime = Date.parse(threadCreatedAt)
     const observedTime = Date.parse(observedAt)
-    if (threadTime > observedTime) coverage = 'state-behind-thread'
+    if (sameSession && observedTime >= threadTime) coverage = 'current'
+    else if (threadTime > observedTime) coverage = 'state-behind-thread'
     else if (observedTime > threadTime) coverage = 'thread-behind-state'
     else coverage = 'current'
   }

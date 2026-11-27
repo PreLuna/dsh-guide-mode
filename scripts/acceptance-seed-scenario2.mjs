@@ -23,7 +23,7 @@ const state = {
     },
     {
       id: 'W2', title: '复核下一步选择', why: '完成后继续推进', outcome: '下一步建议经过复核',
-      completionCriteria: '记录一次复核结论', goalRelevance: 'current',
+      completionCriteria: 'docs/scenario2-next.md 存在且包含 next', goalRelevance: 'current',
       status: 'todo', evidence: [], verification: { status: 'none' }, updatedAt: now, updatedBy: 'manual:preseed',
     },
   ],

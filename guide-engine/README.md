@@ -13,7 +13,7 @@
 | `core/next.js` | `evaluateCandidates` / `rankCandidates` / `selectNext`（资格过滤；`needsSetup` / `needsConditions` / `paused` / `conclude`） |
 | `core/freshness.js` | `computeFreshness` / `markStale`（证据 hash、`stale`、`coverage`；基于 `observedThrough`） |
 | `core/skill-policy.js` | `classifySkill` / `buildCommand`（availability / permission / fit / authorization；技能同意 once/standing） |
-| `test/` | Node 内置测试（69 个） |
+| `test/` | Node 内置测试（74 个） |
 
 ## 使用
 

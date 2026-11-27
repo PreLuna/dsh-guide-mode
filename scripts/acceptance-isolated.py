@@ -181,6 +181,37 @@ def brief_state_from_evidence(evidence: Path):
         return None
 
 
+def child_turn_end(text: str):
+    ends = []
+    for line in text.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("type") == "turn/end":
+            ends.append(event)
+    return ends[-1] if ends else None
+
+
+def child_final_text(text: str) -> str:
+    messages = []
+    for line in text.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("type") == "assistant/message":
+            messages.append(event)
+    if not messages:
+        return ""
+    content = messages[-1].get("data", {}).get("message", {}).get("content", [])
+    parts = []
+    for part in content:
+        if isinstance(part, dict) and part.get("type") == "text" and isinstance(part.get("text"), str):
+            parts.append(part["text"])
+    return "\n".join(parts).strip()
+
+
 def scenario_ready(state: dict | None, scenario: int) -> bool:
     if state is None:
         return False
@@ -474,9 +505,40 @@ async def run_acceptance(output: Path, parent_question: str, guide_question: str
                 await page.wait_for_timeout(1000)
             if not (workspace / ".guide/PROJECT.md").exists():
                 raise RuntimeError("guide child did not create .guide/PROJECT.md")
+
+            # A target brief state is not enough: the guide turn must also
+            # finish normally and expose its final reply. Wait once the state
+            # has settled, then read the log in a small number of attempts so
+            # we do not hold a lock while the Host appends.
+            final_text = child_text
+            end_event = None
+            for attempt in range(8):
+                await page.wait_for_timeout(12000 if attempt == 0 else 5000)
+                candidate = session_log_text(child_log)
+                if candidate:
+                    final_text = candidate
+                    end_event = child_turn_end(final_text)
+                    if end_event is not None:
+                        break
+            final_reply = child_final_text(final_text)
+            (evidence / "child-final.md").write_text(final_reply + "\n", encoding="utf-8")
+            (evidence / "child-turn-end.json").write_text(
+                json.dumps(end_event, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            assertions["turn_end"] = end_event
+            assertions["turn_end_completed"] = (
+                isinstance(end_event, dict)
+                and end_event.get("data", {}).get("reason", {}).get("kind") == "completed"
+            )
+            assertions["final_reply_nonempty"] = final_reply != ""
+            if not assertions["turn_end_completed"]:
+                scenario_error = "guide child did not finish with a completed turn/end"
+            elif not assertions["final_reply_nonempty"]:
+                scenario_error = "guide child completed without a final reply"
+
             after_brief = workspace / ".guide/PROJECT.md"
             if after_brief.exists():
                 powershell_copy(after_brief, evidence / "brief-after.md")
+                powershell_copy(after_brief, evidence / "brief-final.md")
             else:
                 (evidence / "brief-after.md").write_text("（不存在）\n", encoding="utf-8")
 

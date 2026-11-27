@@ -232,7 +232,6 @@ export function selectNext(state) {
 export function reconcileNext(state) {
   const items = Array.isArray(state.workItems) ? state.workItems : []
   const unknowns = Array.isArray(state.unknowns) ? state.unknowns : []
-  const current = items.find((item) => item.id === state.next?.workItemId)
   const focus = items.find((item) => item.id === state.currentFocus)
   const inactive = (item) => item !== undefined && (
     item.status === 'verified'
@@ -251,7 +250,6 @@ export function reconcileNext(state) {
     const work = evaluateCandidates(state).eligible.find((candidate) => candidate.kind !== 'unknown')
     return work === undefined ? state : { ...state, currentFocus: work.workItemId }
   }
-  if (!unknownInactive && (current === undefined || !inactive(current))) return state
 
   const result = selectNext(state)
   if (result.next === null) return { ...state, next: null }

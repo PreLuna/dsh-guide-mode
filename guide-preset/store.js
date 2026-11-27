@@ -240,6 +240,7 @@ export function createStore(ctx, config) {
     return computeFreshness(record.state, {
       evidenceHashes: await evidenceHashes(record),
       threadCreatedAt: sessionCreatedAtOf(exec),
+      sessionId: sessionIdOf(exec),
     })
   }
 

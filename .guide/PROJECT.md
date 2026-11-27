@@ -1,6 +1,6 @@
 # 项目简报
 
-> 更新：2026-11-26T19:30:00+08:00 · 版本 52 · 更新者：main:manual
+> 更新：2026-11-27T00:16:47.167Z · 版本 54 · 更新者：main:manual
 > 写入者类型：manual；覆盖关系：文件比线程新
 
 ## 目标
@@ -9,7 +9,7 @@
 
 ## 现在
 
-W8 DSH 适配层与 guide skill 改写 — 完成（待验证）
+W5 V1 验收（本项目 3–5 轮） — 进行中
 
 ## 工作项
 
@@ -34,8 +34,11 @@ W8 DSH 适配层与 guide skill 改写 — 完成（待验证）
   - 完成标准：4 个工具 + 状态块在 guide preset 注册；adapter/acceptance 测试覆盖
   - 证据：command node --test --test-isolation=none guide-preset/test/adapter.test.mjs guide-preset/test/acceptance.test.mjs（13 adapter/acceptance tests pass）
   - 验证：已通过 / command
-- [ ] **W5** V1 验收（本项目 3–5 轮） — 待开始
+- [ ] **W5** V1 验收（本项目 3–5 轮） — 进行中
   - 为什么：验证用户是否还能说清在做什么、为什么、下一步、要决定什么
+  - 完成标准：用户能用自己的话说清：现在在做什么、为什么、下一步是什么、需要决定什么
+  - 证据：session ab697c76-eb90-4ac2-b36b-d5d879906b16（场景2指导子会话：核对文件、W1 verified、W2 next、最终回复）；session 4330aeb6-32b4-4dc2-8d9d-29d5da9659a9（场景3指导子会话：实际读取、修正 W1、next W2、最终回复）；session b6cecadb-2a87-49c6-bb07-0798c1bb31e3（场景4指导子会话：无下一步、最终回复与正常结束）；file evidence/guide-flow-v1-acceptance-2026-11-26/STATUS.md（技术验收材料齐全；使用体验尚未让用户确认）
+  - 备注：W5 是使用体验验收：已有场景2/3/4真实对话材料，但尚未让用户用四问确认；保持 doing，不自动标通过。
 - [x] **W6** 三处规则修正与指导流程层 — 已验证
   - 为什么：让下一步、技能授权、合并不确定性符合真实使用
   - 做完能解决：不再机械推荐阻塞项；技能权限与任务授权分开；合并保留待核实
@@ -49,14 +52,15 @@ W8 DSH 适配层与 guide skill 改写 — 完成（待验证）
   - 完成标准：五个验收场景有测试/文档；无 eligible 分支测试通过；技能分档边界测试通过
   - 证据：command guide-engine: node --test --test-isolation=none（58 tests pass）；file docs/GUIDE-FLOW.md；file docs/GUIDE-PROJECT-TEMPLATE.md；file guide-engine/core/next.js；file guide-engine/core/state.js；file guide-engine/core/skill-policy.js；用户确认 用户评审后要求开始适配层与 guide skill 改写（2026-11-25 对话）
   - 验证：已通过 / user confirmation
-- [x] **W8** DSH 适配层与 guide skill 改写 — 完成（待验证）
+- [x] **W8** DSH 适配层与 guide skill 改写 — 已验证
   - 为什么：让指导会话真正读写项目简报、按流程选下一步、复用技能
   - 做完能解决：4 个工具 + 状态块在 guide preset 作用域可用；guide skill 改成项目陪同者
-  - 完成标准：适配层单测通过；四工具注册；状态块可渲染；guide skill 可加载；真机五场景验收
+  - 完成标准：适配层单测通过；四工具注册；状态块可渲染；guide skill 可加载；按 2026-11-26 修订范围真机验收：场景1历史证据有效，场景2/3/4有完整证据，场景5延期且非阻断、不计通过
   - 前置：W3 三档清单复核（met）
   - 授权：已授权 / write / user
-  - 证据：command guide-preset: node --test --test-isolation=none guide-preset/test/adapter.test.mjs（6 adapter tests pass）；file guide-preset/index.js；file guide-preset/store.js；file guide-preset/state-block.js；file guide-preset/skill/SKILL.md；file guide-preset/cordis.patch.yml；session b5297bd6-9048-4127-a680-55dd2f6e1267（指导会话读通 v10；guide_next / guide_prepare 写 .guide 被 FS_SANDBOX_DENIED（workspace-write）拒绝）；command guide-preset: node --test --test-isolation=none guide-preset/test/adapter.test.mjs（7 adapter tests pass；含 session sandboxPolicy 传递与错误原样显示）；file guide-preset/store.js；session 7cb72414-2761-49ed-8b9c-ed972dec34eb（父 session-8360843d；冷启动前 4 轮无 guide 工具；22:04 后 stage-complete/coverage 测试；W1 自我验证、W2-W4 未确认、guide_prepare invalid output）；session 522da230-47ef-45bc-bf33-7ca317562a02（父 session-5c3ca928；coverage 正确区分继承历史/简报；未确认就 init；stuck 场景绕过 guide_next；状态仍 W1）；command guide-preset: node --test --test-isolation=none guide-preset/test/adapter.test.mjs（10 adapter tests pass；guide_prepare 输出已 lossless；guide_update payload 改为 action-specific oneOf；add_work_item 支持 completionCriteria/outcome）；command node --test guide-preset/test/adapter.test.mjs（payload contract test）；command node --test guide-engine/test/next.test.mjs && node --test guide-preset/test/adapter.test.mjs（15 core next tests + 11 adapter tests pass；新增 reconcileNext：verified 后刷新 next/currentFocus；add_work_item 支持完成标准/产出）；command node --test guide-engine/test/next.test.mjs && node --test guide-preset/test/adapter.test.mjs（15 core next tests + 11 adapter tests pass；reconcileNext 在 verified 后刷新 next/currentFocus；真实 test 项目 v16 复核：next W1→W3、focus W2→W3）；command node --test --test-isolation=none guide-preset/test/adapter.test.mjs guide-preset/test/acceptance.test.mjs（13 adapter/acceptance tests pass；cold-start + manual-failure 已覆盖）；command node --test --test-isolation=none guide-preset/test/adapter.test.mjs guide-preset/test/acceptance.test.mjs（14 adapter/acceptance tests pass；add_unknown 保留 relevance/at）；command npm test（exit 0；resolve_unknown refresh、D16 refresh coverage、fixture path filter 均通过）；file guide-engine/core/next.js；file guide-preset/store.js；file guide-manager/test/baseline-source.mjs；session 57b2a614-6378-46fe-9a42-0def8f6093d9（隔离验收：场景1 pass（冷启动草案/两问/未确认不推进）；场景2 fail（无 set_goal，停在推理，未加 W2/docs 文件）；场景3-5 未执行）；file evidence/guide-flow-v1-acceptance-2026-11-26/report.md；file evidence/guide-flow-v1-acceptance-2026-11-26/report.md（场景1 pass；场景2两次 fail/环境阻塞；五场景1/5）；file evidence/guide-flow-v1-acceptance-2026-11-26/report.md（预置目标复跑仍被 ACL/启动阻塞；场景1 pass，五场景1/5）；file scripts/acceptance-isolated.py（隔离验收 harness：独立 home/profile/workspace、PID/端口/home 校验、只停隔离 PID、live 前后校验；当前卡在父会话完成后日志/指导子会话启动）；file evidence/guide-flow-v1-acceptance-2026-11-26/automated-2026-11-26/evidence/result.json（自动化跑通 setup/source-linked/host-started；父会话 turn 未完成，未启动指导子会话；五场景仍 1/5）
-  - 验证：待验证
+  - 证据：command guide-preset: node --test --test-isolation=none guide-preset/test/adapter.test.mjs（6 adapter tests pass）；file guide-preset/index.js；file guide-preset/store.js；file guide-preset/state-block.js；file guide-preset/skill/SKILL.md；file guide-preset/cordis.patch.yml；session b5297bd6-9048-4127-a680-55dd2f6e1267（指导会话读通 v10；guide_next / guide_prepare 写 .guide 被 FS_SANDBOX_DENIED（workspace-write）拒绝）；command guide-preset: node --test --test-isolation=none guide-preset/test/adapter.test.mjs（7 adapter tests pass；含 session sandboxPolicy 传递与错误原样显示）；file guide-preset/store.js；session 7cb72414-2761-49ed-8b9c-ed972dec34eb（父 session-8360843d；冷启动前 4 轮无 guide 工具；22:04 后 stage-complete/coverage 测试；W1 自我验证、W2-W4 未确认、guide_prepare invalid output）；session 522da230-47ef-45bc-bf33-7ca317562a02（父 session-5c3ca928；coverage 正确区分继承历史/简报；未确认就 init；stuck 场景绕过 guide_next；状态仍 W1）；command guide-preset: node --test --test-isolation=none guide-preset/test/adapter.test.mjs（10 adapter tests pass；guide_prepare 输出已 lossless；guide_update payload 改为 action-specific oneOf；add_work_item 支持 completionCriteria/outcome）；command node --test guide-preset/test/adapter.test.mjs（payload contract test）；command node --test guide-engine/test/next.test.mjs && node --test guide-preset/test/adapter.test.mjs（15 core next tests + 11 adapter tests pass；新增 reconcileNext：verified 后刷新 next/currentFocus；add_work_item 支持完成标准/产出）；command node --test guide-engine/test/next.test.mjs && node --test guide-preset/test/adapter.test.mjs（15 core next tests + 11 adapter tests pass；reconcileNext 在 verified 后刷新 next/currentFocus；真实 test 项目 v16 复核：next W1→W3、focus W2→W3）；command node --test --test-isolation=none guide-preset/test/adapter.test.mjs guide-preset/test/acceptance.test.mjs（13 adapter/acceptance tests pass；cold-start + manual-failure 已覆盖）；command node --test --test-isolation=none guide-preset/test/adapter.test.mjs guide-preset/test/acceptance.test.mjs（14 adapter/acceptance tests pass；add_unknown 保留 relevance/at）；command npm test（exit 0；resolve_unknown refresh、D16 refresh coverage、fixture path filter 均通过）；file guide-engine/core/next.js；file guide-preset/store.js；file guide-manager/test/baseline-source.mjs；session 57b2a614-6378-46fe-9a42-0def8f6093d9（隔离验收：场景1 pass（冷启动草案/两问/未确认不推进）；场景2 fail（无 set_goal，停在推理，未加 W2/docs 文件）；场景3-5 未执行）；file evidence/guide-flow-v1-acceptance-2026-11-26/report.md；file evidence/guide-flow-v1-acceptance-2026-11-26/report.md（场景1 pass；场景2两次 fail/环境阻塞；五场景1/5）；file evidence/guide-flow-v1-acceptance-2026-11-26/report.md（预置目标复跑仍被 ACL/启动阻塞；场景1 pass，五场景1/5）；file scripts/acceptance-isolated.py（隔离验收 harness：独立 home/profile/workspace、PID/端口/home 校验、只停隔离 PID、live 前后校验；当前卡在父会话完成后日志/指导子会话启动）；file evidence/guide-flow-v1-acceptance-2026-11-26/automated-2026-11-26/evidence/result.json（自动化跑通 setup/source-linked/host-started；父会话 turn 未完成，未启动指导子会话；五场景仍 1/5）；command npm test（exit 0；全部套件通过；核心 74 / 适配层+冷启动验收 19）；file evidence/guide-flow-v1-acceptance-2026-11-26/automated-2026-11-26-s2-current/evidence/result.json（场景2：W1 verified、next W2、最终回复与 completed turn/end）；file evidence/guide-flow-v1-acceptance-2026-11-26/automated-2026-11-26-s3/evidence/result.json（场景3：实际读取、W1 verified、next W2、观察记录更新、最终回复与 completed turn/end）；file evidence/guide-flow-v1-acceptance-2026-11-26/automated-2026-11-26-s4/evidence/result.json（场景4：next null、全部 verified、无 current 未知、最终回复与 completed turn/end）；file evidence/guide-flow-v1-acceptance-2026-11-26/STATUS.md（范围修订与结果；历史 2/5 保留）
+  - 验证：已通过 / 隔离验收（场景2/3/4完整回复 + completed turn/end）+ npm test + 范围复核
+  - 备注：场景5真实手动技能失败链路延期、非阻断、不计通过；本轮不扩建技能事件追踪。
 - [x] **W9** payload 契约验收 — 已验证
   - 为什么：确认字段不再靠猜
   - 完成标准：正确字段成功写入；别名被拒绝；payload schema 按 action 区分
@@ -91,6 +95,8 @@ W8 DSH 适配层与 guide skill 改写 — 完成（待验证）
 - **D23** W3 三档清单是否定稿 — 决定：按 docs/GUIDE-SKILLS.md：auto 8 项、consent 5 项、user 10 项；停用技能不推荐，teach 暂不进入三档；由：用户；理由：用户要求最后定清单；当前机器 skills-manager 停用 writing-plans 等 7 个技能；时间：2026-11-26T11:55:18+08:00
 - **D24** 两份工作副本如何合并 — 决定：主仓库为 D:/files/Project/指导模式；迁入 test 独有的 6 个代码修复和验收/规格文档；不把 test v28 简报覆盖主仓库；由：用户；理由：test 是临时副本；主仓库有完整 W1-W9 与历史；先提交 fix/docs 两次再隔离验收；时间：2026-11-26T18:32:12+08:00
 - **D25** 场景2验收构造 — 决定：预置已确定目标，不新增 guide_update set_goal；先修隔离验收路径再重跑场景2-5；由：用户；理由：用户选择 A；场景2仍被隔离 workspace ACL/指导子会话启动阻塞；时间：2026-11-26T18:56:00+08:00
+- **D26** W8 完成标准与验收范围 — 决定：场景1历史证据有效；场景2/3/4有完整证据；场景5延期、非阻断、不计通过；W8 技术验收可 verified；W5 使用体验单独判断；由：用户；理由：按 v1-context-alignment-handoff-2026-11-26 修订旧五场景全 pass 要求，保留历史事实；时间：2026-11-27T00:16:43.963Z
+- **D27** W5 是否随 W8 一起标记完成 — 决定：保持单独判断：已有真实对话材料，但尚未让用户用四问确认使用体验，不自动标通过；由：用户；理由：W5 是使用体验验收，W8 是技术验收；两者不能合并成一个完成结论；时间：2026-11-27T00:16:43.963Z
 
 ## 未决
 
@@ -104,12 +110,12 @@ W8 DSH 适配层与 guide skill 改写 — 完成（待验证）
 
 ## 下一步
 
-- **N1** 修隔离验收环境后重跑场景2–5（工作项 W8；不需要你决定）
+- **N1** 继续：V1 验收（本项目 3–5 轮）（工作项 W5；不需要你决定）
 
 ## 依据
 
 - 本文件创建时间：2026-11-25T17:27:55+08:00
-- 文档保存时间：2026-11-26T19:30:00+08:00
+- 文档保存时间：2026-11-27T00:16:47.167Z
 - 事实覆盖到：2026-11-26T19:30:00+08:00
 - 证据检查：未检查
 - 写入者类型：manual
@@ -119,8 +125,8 @@ W8 DSH 适配层与 guide skill 改写 — 完成（待验证）
 <!-- guide-state
 {
   "schema": 1,
-  "version": 52,
-  "updatedAt": "2026-11-26T19:30:00+08:00",
+  "version": 54,
+  "updatedAt": "2026-11-27T00:16:47.167Z",
   "updatedBy": "main:manual",
   "project": {
     "name": "dsh-guide-mode",
@@ -138,7 +144,7 @@ W8 DSH 适配层与 guide skill 改写 — 完成（待验证）
       "技能调用尊重 invocation 策略"
     ]
   },
-  "currentFocus": "W8",
+  "currentFocus": "W5",
   "workItems": [
     {
       "id": "W1",
@@ -274,13 +280,40 @@ W8 DSH 适配层与 guide skill 改写 — 完成（待验证）
       "id": "W5",
       "title": "V1 验收（本项目 3–5 轮）",
       "why": "验证用户是否还能说清在做什么、为什么、下一步、要决定什么",
-      "status": "todo",
-      "evidence": [],
+      "status": "doing",
+      "evidence": [
+        {
+          "kind": "session",
+          "ref": "ab697c76-eb90-4ac2-b36b-d5d879906b16",
+          "note": "场景2指导子会话：核对文件、W1 verified、W2 next、最终回复",
+          "at": "2026-11-27T00:16:43.963Z"
+        },
+        {
+          "kind": "session",
+          "ref": "4330aeb6-32b4-4dc2-8d9d-29d5da9659a9",
+          "note": "场景3指导子会话：实际读取、修正 W1、next W2、最终回复",
+          "at": "2026-11-27T00:16:43.963Z"
+        },
+        {
+          "kind": "session",
+          "ref": "b6cecadb-2a87-49c6-bb07-0798c1bb31e3",
+          "note": "场景4指导子会话：无下一步、最终回复与正常结束",
+          "at": "2026-11-27T00:16:43.963Z"
+        },
+        {
+          "kind": "file",
+          "ref": "evidence/guide-flow-v1-acceptance-2026-11-26/STATUS.md",
+          "note": "技术验收材料齐全；使用体验尚未让用户确认",
+          "at": "2026-11-27T00:16:43.963Z"
+        }
+      ],
       "verification": {
         "status": "none"
       },
-      "updatedAt": "2026-11-25T17:27:55+08:00",
-      "updatedBy": "main:manual"
+      "updatedAt": "2026-11-27T00:16:43.963Z",
+      "updatedBy": "main:manual",
+      "completionCriteria": "用户能用自己的话说清：现在在做什么、为什么、下一步是什么、需要决定什么",
+      "note": "W5 是使用体验验收：已有场景2/3/4真实对话材料，但尚未让用户用四问确认；保持 doing，不自动标通过。"
     },
     {
       "id": "W6",
@@ -396,9 +429,9 @@ W8 DSH 适配层与 guide skill 改写 — 完成（待验证）
       "title": "DSH 适配层与 guide skill 改写",
       "why": "让指导会话真正读写项目简报、按流程选下一步、复用技能",
       "outcome": "4 个工具 + 状态块在 guide preset 作用域可用；guide skill 改成项目陪同者",
-      "completionCriteria": "适配层单测通过；四工具注册；状态块可渲染；guide skill 可加载；真机五场景验收",
+      "completionCriteria": "适配层单测通过；四工具注册；状态块可渲染；guide skill 可加载；按 2026-11-26 修订范围真机验收：场景1历史证据有效，场景2/3/4有完整证据，场景5延期且非阻断、不计通过",
       "goalRelevance": "current",
-      "status": "done",
+      "status": "verified",
       "evidence": [
         {
           "kind": "command",
@@ -551,10 +584,42 @@ W8 DSH 适配层与 guide skill 改写 — 完成（待验证）
           "ref": "evidence/guide-flow-v1-acceptance-2026-11-26/automated-2026-11-26/evidence/result.json",
           "at": "2026-11-26T19:30:00+08:00",
           "note": "自动化跑通 setup/source-linked/host-started；父会话 turn 未完成，未启动指导子会话；五场景仍 1/5"
+        },
+        {
+          "kind": "command",
+          "ref": "npm test",
+          "note": "exit 0；全部套件通过；核心 74 / 适配层+冷启动验收 19",
+          "at": "2026-11-27T00:16:43.963Z"
+        },
+        {
+          "kind": "file",
+          "ref": "evidence/guide-flow-v1-acceptance-2026-11-26/automated-2026-11-26-s2-current/evidence/result.json",
+          "note": "场景2：W1 verified、next W2、最终回复与 completed turn/end",
+          "at": "2026-11-27T00:16:43.963Z"
+        },
+        {
+          "kind": "file",
+          "ref": "evidence/guide-flow-v1-acceptance-2026-11-26/automated-2026-11-26-s3/evidence/result.json",
+          "note": "场景3：实际读取、W1 verified、next W2、观察记录更新、最终回复与 completed turn/end",
+          "at": "2026-11-27T00:16:43.963Z"
+        },
+        {
+          "kind": "file",
+          "ref": "evidence/guide-flow-v1-acceptance-2026-11-26/automated-2026-11-26-s4/evidence/result.json",
+          "note": "场景4：next null、全部 verified、无 current 未知、最终回复与 completed turn/end",
+          "at": "2026-11-27T00:16:43.963Z"
+        },
+        {
+          "kind": "file",
+          "ref": "evidence/guide-flow-v1-acceptance-2026-11-26/STATUS.md",
+          "note": "范围修订与结果；历史 2/5 保留",
+          "at": "2026-11-27T00:16:43.963Z"
         }
       ],
       "verification": {
-        "status": "pending"
+        "status": "passed",
+        "method": "隔离验收（场景2/3/4完整回复 + completed turn/end）+ npm test + 范围复核",
+        "checkedAt": "2026-11-27T00:16:43.963Z"
       },
       "authorization": {
         "granted": true,
@@ -562,14 +627,15 @@ W8 DSH 适配层与 guide skill 改写 — 完成（待验证）
         "grantedBy": "user",
         "at": "2026-11-25T21:15:06+08:00"
       },
-      "updatedAt": "2026-11-26T19:30:00+08:00",
+      "updatedAt": "2026-11-27T00:16:43.963Z",
       "updatedBy": "main:manual",
       "preconditions": [
         {
           "text": "W3 三档清单复核",
           "status": "met"
         }
-      ]
+      ],
+      "note": "场景5真实手动技能失败链路延期、非阻断、不计通过；本轮不扩建技能事件追踪。"
     },
     {
       "id": "W9",
@@ -801,6 +867,22 @@ W8 DSH 适配层与 guide skill 改写 — 完成（待验证）
       "decidedBy": "user",
       "rationale": "用户选择 A；场景2仍被隔离 workspace ACL/指导子会话启动阻塞",
       "at": "2026-11-26T18:56:00+08:00"
+    },
+    {
+      "id": "D26",
+      "question": "W8 完成标准与验收范围",
+      "choice": "场景1历史证据有效；场景2/3/4有完整证据；场景5延期、非阻断、不计通过；W8 技术验收可 verified；W5 使用体验单独判断",
+      "decidedBy": "user",
+      "rationale": "按 v1-context-alignment-handoff-2026-11-26 修订旧五场景全 pass 要求，保留历史事实",
+      "at": "2026-11-27T00:16:43.963Z"
+    },
+    {
+      "id": "D27",
+      "question": "W5 是否随 W8 一起标记完成",
+      "choice": "保持单独判断：已有真实对话材料，但尚未让用户用四问确认使用体验，不自动标通过",
+      "decidedBy": "user",
+      "rationale": "W5 是使用体验验收，W8 是技术验收；两者不能合并成一个完成结论",
+      "at": "2026-11-27T00:16:43.963Z"
     }
   ],
   "unknowns": [
@@ -872,11 +954,11 @@ W8 DSH 适配层与 guide skill 改写 — 完成（待验证）
     }
   ],
   "next": {
-    "kind": "verify",
-    "workItemId": "W8",
-    "action": "修隔离验收环境后重跑场景2–5",
-    "why": "场景1 pass；场景2被 workspace ACL/指导子会话启动阻塞；当前 1/5",
-    "criteria": "五场景全 pass 且有证据",
+    "kind": "continue",
+    "workItemId": "W5",
+    "action": "继续：V1 验收（本项目 3–5 轮）",
+    "why": "验证用户是否还能说清在做什么、为什么、下一步、要决定什么",
+    "criteria": "满足完成标准，并有可核对的证据",
     "decision": {
       "needed": false
     },

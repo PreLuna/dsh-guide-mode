@@ -406,6 +406,8 @@ test('record_observation updates sources and only claims evidence when asked', a
   assert.equal(state.basis.observedThrough.sessionId, 'session-guide')
   assert.ok(state.basis.evidenceCheckedAt)
   assert.equal(state.basis.coverage, 'current')
+  const read = await call(harness, 'guide_brief', { action: 'read' })
+  assert.equal(read.freshness.coverage, 'current', 'read must use the same current-session judgment as record_observation')
 })
 
 test('missing session createdAt is reported as unknown, never borrowed from the brief', async () => {
