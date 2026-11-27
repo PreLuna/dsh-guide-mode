@@ -203,7 +203,7 @@ evidence/guide-flow-v1-acceptance-2026-11-26/
 - 只有“跑过”没有证据 = 未验收；
 - 不把旧的 2/5 静默改写成“4/4 已通过”。
 
-> 2026-11-26 实际结果：自动化基线全绿；场景 2、3、4 有当前代码的隔离证据；场景 1 引用历史证据并做 smoke；场景 5 延期。详细证据和边界见 `evidence/guide-flow-v1-acceptance-2026-11-26/STATUS.md` 第 8 节。未更新主项目 `.guide` 的 W8/V1 状态。
+> 2026-11-26 实际结果：自动化基线全绿；场景 2、3、4 有当前代码的隔离证据；场景 1 引用历史证据并做 smoke；场景 5 延期。详细证据和边界见 `evidence/guide-flow-v1-acceptance-2026-11-26/STATUS.md` 第 8 节。W8 技术验收已记录为 verified；W5 使用体验经用户 2026-11-27 决定暂停收尾（deferred），未通过、不标 verified。
 
 ## 7. 已知干扰项
 
