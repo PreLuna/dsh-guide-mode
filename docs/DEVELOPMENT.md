@@ -1,5 +1,7 @@
 # 开发
 
+当前先做文档整理与问题研究，未启动新一轮代码微调、打包或安装。事实与问题范围见 [ISSUE-REVIEW](ISSUE-REVIEW.md)；下方命令是开发入口，不表示本轮已执行或必须重跑。
+
 ## 1. 环境
 
 - Windows；
@@ -29,7 +31,7 @@ docs/                   文档
 ## 3. 本地检查
 
 ```powershell
-npm test                  # 34 个 Node 进程，manager 155 用例
+npm test                  # 当前测试数量以本轮运行结果为准，不沿用历史计数
 npm run build:check       # sidebar client 生成物
 npm run doctor            # 包元数据、公开源、guide skill
 npm run repo:check        # 仓库边界 + Markdown 链接
@@ -124,9 +126,10 @@ npm run manager:github-release -- publish --bundle dist/remote-X --execute
 
 - 用户文档不记录开发阶段编号；
 - 设计/验收历史只在 CHANGELOG 或维护者证据中；
-- 主文档只保留安装、使用、运维、架构、开发、限制；
+- 主文档只保留指导能力、安装、使用、运维、架构、开发、限制；
 - 链接必须可通过 `npm run repo:check`；
-- 不在文档中放凭据、绝对用户路径或未验证的“已完成”声明。
+- 面向使用者的文档（README、INSTALLATION、USER-GUIDE）不放凭据、绝对用户路径或未验证的“已完成”声明。
+- 维护者测试记录（INTEGRATION-TEST、EXPLANATION-RETEST、W5-EXPERIENCE-TEST 等）为复现操作可保留本机固定路径；不得包含用户名、凭据、令牌或会话密钥。
 
 ## 9. 历史
 

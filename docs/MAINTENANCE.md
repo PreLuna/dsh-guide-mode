@@ -2,18 +2,22 @@
 
 面向维护者：安装目录、备份、包事务、故障恢复和发布运维。日常安装/升级操作见 [安装与升级](INSTALLATION.md)。
 
+2026-12-01 当前仅做文档与问题研究，不部署、不修复安装或重置项目。历轮问题集中见 [ISSUE-REVIEW](ISSUE-REVIEW.md)；发布组合与本机试点不能混成同一版本表。
+
 ## 1. 当前安装
 
 | 项目 | 值 |
 |---|---|
-| Release | `guide-v1.5.0` |
-| manager | `1.4.0` |
-| 六组件 | `1.1.0` |
+| 已记录发布组合 | `guide-v1.6.1` |
+| manager | `1.4.2` |
+| 发布六组件基线 | `1.2.1` |
+| desktop 本机 preset / 全局 guide | `1.4.7` / `5.5`，后续独立冷安装与同步；其余沿用既有组合 |
+| 核对依据 | 11-30 冷安装及实际加载回执；12-01 E1 原生记录仍为 preset 1.4.7 |
 | profile | `%USERPROFILE%\.dsh\profiles\desktop` |
-| 依赖形式 | `.guide-manager/package-cache/<sha256>.tgz` |
-| 状态 | `verified-running` |
+| 依赖形式 | 发布组合使用缓存精确 pin；本机新 preset 使用已核对本地 tgz 冷安装 |
+| 状态 | 原发布组合曾 verified-running；新 preset 安装/加载已核对，模型说明仍部分通过，manager 可能显示基线差异 |
 
-七包均为 `private:true`、`UNLICENSED`。当前分发只走 GitHub Releases。
+已发布七包为 `private:true`、`UNLICENSED`，该组合分发走 GitHub Releases；本机 1.4.7 试点未作为新 Release 发布。R1 发行整合仍独立保留，不由本轮文档更正自动完成。
 
 ## 2. 目录
 

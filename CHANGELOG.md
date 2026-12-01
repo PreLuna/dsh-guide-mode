@@ -1,5 +1,88 @@
 # Release history
 
+> 2026-12-01 documentation consolidation: freeze runtime changes, installation and additional unchanged-model trials while reviewing historical issues. Current ownership and calibrated conclusions live in docs/ISSUE-REVIEW.md. This is not a new package release; historical entries describe their own build/install stages.
+
+## preset 1.4.7 readonly facts and context budget — 2026-11-30 (unpublished, four live functional cases passed; expression review partial)
+
+- Make read and the compatible refresh alias reread the brief and compute freshness without persisting timestamps, observation coverage, authority or receipts. Remove the unused internal writing refresh method.
+- Add ephemeral readReport facts to full/overview/handoff responses, separating current calculation time from the saved evidence-check time and exposing unavailable file comparisons. Scope empty indexes consistently across brief, views, status and cached context; absence is not proof of historical non-execution.
+- Reduce persona from 4199 to 1785 characters and shorten dynamic state text while retaining the authority head and guidance/understanding requirements. Keep detailed facts at relevant tool responses and reuse skills on demand; guide skill source is 5.5. Keep nine tools, contract 2/schema 2 and the existing guard, budget and receipt-verification implementations.
+- At the build stage, pass 50 test suites plus 2 generated-artifact checks and native source integration; pack 48 files and verify installation, native integration and root feedback loading in an isolated profile. Prepare an independent four-step fixture. At that stage desktop 1.4.6 and global guide 5.4 remain unchanged; the subsequent authorized installation is recorded below.
+- Run the real 0.2.1-rc.3 Windows file sandbox in isolated fixtures: outside writes are blocked for ordinary commands in temp, outputs/cache work, but node/npm test subprocess startup fails with EPERM; the D-drive fixture fails ACL initialization. Reads and in-workspace guide records are not protected by this policy, network was not tested, and standing sample ACL mutations are recorded. Keep shell isolation experimental with no default policy change or unconfined fallback; environment-failure classification needs separate investigation.
+- After the user authorizes installation and exits DSH, cold-install preset 1.4.7 and synchronize guide skill 5.5 with backups. Match all 48 live files and the global skill to the artifact/source; pass native integration and actual root feedback loading through the desktop installation. Preserve other dependencies and profile overlays, keep experimental isolation disabled, and leave the fresh four-step fixture ready for the user restart test.
+- Review session session-cf36d747-9e75-4e60-8d1d-948b603cf2eb: all four core functional cases pass with 13 tool calls, one human grant, one passing check, project v2/doing/none and zero failures; four fixture files and the Git index remain unchanged. The alias/non-persistence and timestamp distinction are correctly explained, and empty-index history claims improve. Expanded explanations still misstate freshness causes, check versus observation write effects, and a prose review note as a formal manual criterion; mark expression acceptance partial. Preserve logs and project state without running verification or reopening W5.
+- Later audit twelve independent A–D text probes and the native E1 session session-ef517dd9-a8df-482a-9a74-ed3891f72173. Explicit program facts improve the targeted rules; E1 execution passes, while hidden check bindings and further causal claims keep explanation acceptance partial. Calibrate fixture ambiguity, distinguish low/max settings and seeded duplicates, and consolidate recurring causes without revoking scoped historical passes. No runtime code or package installation changes accompany the documentation review.
+
+## preset 1.4.6 bounded diagnostics and project views — 2026-11-29 (unpublished, six live functional cases passed; wording followups remain)
+
+- Add a ninth guide tool, guide_probe, for bounded manifest facts and hardened current-root Git status/single-file diff queries. Keep arbitrary commands, compilers, package execution and environment mutation out of the diagnostic surface; distinguish host runtime from project requirements and diagnostics from acceptance evidence.
+- Disable inherited Git routing/config/trace variables, optional index writes, lazy remote fetch, fsmonitor, external diff/textconv and clean/process filters. Reject unsupported filter configuration, links, escaping paths and incomplete root checks; bound each subprocess and report partial output.
+- Add readonly guide_brief overview and guide_prepare handoff messages from the existing state. Do not create another task list, handoff document, session or authorization path.
+- Report selected/indexed acceptance scope and separately verified evidence outside the selection; missing does not mean never executed, and explanatory evidence cannot satisfy the selected verdict.
+- Keep project schema 2, tool contract 2 and existing authorization, failure budget and test execution rules. Reuse installed skills on demand; leave present and batch patches deferred. Guide skill source is 5.4.
+- After explicit authorization and application exit, cold-install preset 1.4.6 and guide skill 5.4 with configuration/package/skill backups. Match all 47 installed files to the artifact and source; pass native integration through the installed path and actual root feedback loading. Preserve other dependencies and prepare the fresh six-step fixture for the subsequent user restart test.
+- Review session session-c1aa22b9-02ed-408d-908e-697be83f144f: all six functional cases pass, with readonly diagnostics/overview/handoff, three exact checks under one grant, retained failure count, and selected C1 acceptance correctly distinguished from the separately verified C2 failure. Six fixture files and the Git index remain unchanged. Record two wording followups in the first two turns: absent evidence does not establish historical non-execution; read and refresh currently both compute freshness without persisting it. Preserve native logs and project state; do not claim all model wording or all plugin capabilities have passed.
+
+## preset 1.4.5 current state feedback — 2026-11-29 (unpublished, five core live cases passed)
+
+- Return fresh project/runtime facts and explicit write effects after checks and verification; make status reads refresh the cache and clear unavailable or missing cached projects.
+- Put current version, acceptance state, failure budget and cleanup/recovery facts before compact recent receipt summaries; retain the structured runtime without presenting a full history to the model.
+- Clarify that human plan/execute reauthorization resets the budget, checks/verification can persist records, and confirmed cleanup permits recovery in the same session. Align persona, tool descriptions, state context and guide skill 5.3.
+- Keep the eight tools and their inputs, project schema 2, runtime schema and authorization/evidence enforcement unchanged. Additive response views do not grant permissions or create new persisted state.
+- After explicit installation authorization, cold-install preset 1.4.5 and guide skill 5.3 with backups; verify all 45 package files, native service integration through the installed package and actual root feedback loading. Prepare a separate short-test fixture without resetting previous sessions.
+- Review session session-60524be4-c0d8-42ae-b615-9b0377d2365a: all five core live cases pass, with correct version/write/budget explanations and unchanged probes. Record candidate-scope ambiguity around optional C2 missing versus its earlier intentional failure; optional timeout UI steps were not run. Preserve native session logs and project state.
+
+## preset 1.4.4 bounded checks — 2026-11-29 (unpublished, locally exercised)
+
+- Allow read_image in discussion without granting writes or shell execution.
+- Add trusted testTimeoutMs configuration (default 300000, range 60000–1800000); report requested/effective deadlines and elapsed time while preserving other command defaults.
+- Distinguish functional failures from timeout, cancellation, execution errors and incomplete output. Inconclusive attempts invalidate old acceptance evidence, pause retries and preserve the functional-failure budget.
+- Prevent overlapping tests and block execution after unconfirmed process cleanup; retain output and pending-review state, including cancellation during a check.
+- Validate actual timeout/cancellation with the installed DSH executor and managed subprocess service, including parent/child termination.
+- After the user's later installation authorization, cold-install preset 1.4.4 and guide skill 5.2 with backups; verify all 44 package files and the real feedback loader. Prepare an independent read-image / pass / fail / timeout restart fixture.
+- Review real session session-5d0dae0f-63cb-4d7d-944d-371bd5016eff: image read, functional failure counting, 300000ms timeout with output retention/pause/revocation, and human regrant recovery pass. Five of six manual cases have direct records; an explicit execution request while paused without regrant was absent. Record separate explanation errors without changing native logs or claiming full GUI coverage.
+
+## preset 1.4.3 guidance and experience flow — 2026-11-29 (unpublished)
+
+- Align persona, per-request state guidance and guide skill v5.1 around sufficient explanation, concrete next actions and focused follow-ups, without fixed answer-length limits or repeated internal tutorials.
+- Evaluate understanding from specific user explanations, reasoned choices and corrections. Keep the four W5 criteria and native human confirmation/verification chain; missing confirmation is not evidence of misunderstanding.
+- Preserve needs-coverage while returning provisional, read-only candidates for a new session. Keep stale-evidence handling and all write/execution guards; observation persistence is not a prerequisite for answering a question.
+- Clarify the schema 2 null-next display so unsaved recommendations cannot be mistaken for project completion.
+
+## preset 1.4.2 feedback loading — 2026-11-28 (unpublished)
+
+- Correct the 1.4.1 deployment gap: DSH's retained PresetTree is outside the root Loader inventory scanned for browser modules, so declaring a client export under the preset alone did not load it.
+- Add a service-free root feedback entry and mount the agent engine through the `/engine` subpath. Keep authorization, tools and prompts restricted to guidance sessions.
+- Verify the real root Loader, client graph, served bundle and feedback registration; retain the native command-log replay regression. A live ordinary-text probe confirms new-chat model delivery already works.
+
+## preset 1.4.1 command feedback — 2026-11-28 (unpublished)
+
+- Add a guide-owned Chat heading through the native client extension API so a fresh session containing only `/guide-mode` commands displays its original input and durable result rows, including errors. Replay also reveals the previously hidden records; no model call or host file patch is needed.
+- Include the actual workspace and available work items in missing-item errors. Reject unknown items before schema migration, authorization or task forwarding.
+- Reproduce the reported blank view with the installed DSH client assembler and verify live/replayed visibility after the fix; keep unrelated commands unchanged.
+
+## preset 1.4.0 contract consolidation — 2026-11-28 (unpublished)
+
+- Keep eight guide tools, reduce public updates to business edits, remove model-supplied authorization/proof/verdict fields, and make brief/next operations read-only.
+- Add backed-up schema 1 → 2 migration; preserve historical conclusions without reviving authorization. Keep the manager component handshake separate from project/tool contract versions.
+- Bind required acceptance criteria to actual checks or human review, compute the verdict, persist OpenSpec bindings, and trace receipt indexes to original host-session records.
+- Invalidate evidence across sessions on later failure; use monotonic scope revisions so restoring old wording does not restore an old grant.
+- Remove unsupported orchestration/todo/planning tools from the guide preset; keep ordinary presets unchanged. Prepare an independent W5 experience acceptance.
+
+## preset 1.3.1 local feedback fix — 2026-11-27 (unpublished)
+
+- Fix the real-session `shellEnv` dependency injection failure in OpenSpec and test execution; reproduce it with a native Cordis Service regression check.
+- Preserve tasks appended to plan/execute commands by submitting them to the same session after authorization. Standalone commands explain that a separate task message is needed; unsupported trailing arguments are rejected explicitly.
+- Clarify the distinct command, skill-reference and model-tool entry points. No host UI files are patched.
+
+## preset 1.3.0 local integration pilot — 2026-11-27 (unpublished)
+
+- Reuse pinned OpenSpec 2.2.0 and six attributed skills; consume selected professional skills from dsh-bmad-method 0.2.6.
+- Add human-origin discuss/plan/execute commands, replayable host runtime projection and a finite supported tool guard.
+- Add real file/test receipts, content-bound verification, protected archive and a three-failure retry limit.
+- Add controlled project/task revision; project JSON and model-supplied approval flags no longer grant execution authority.
+- Provide isolated/live installation through the official profile lock and pnpm runner, with backups and explicit restart verification. This pilot is not a published release.
+
 ## manager 1.4.2 / guide-v1.6.1 — 2026-11-25
 
 - Manager: show the installed manager package version as "管理器版本" and label the existing `dshGuide.release` value as "组件基线"; no runtime behavior change.

@@ -2,6 +2,8 @@
 
 本文面向使用指导模式的 DSH 用户。开发环境搭建见 [开发](DEVELOPMENT.md)。
 
+版本范围：下面是既有 GitHub Release / manager 安装路径。其已记录组件基线仍含 persona-only 的 preset 1.2.1，不包含本机另行冷安装的九工具 preset 1.4.7 / guide 5.5；正常发行整合见 IR-16（[问题汇总](ISSUE-REVIEW.md)）。本轮暂停安装与微调，不需要为了文档整理重装；旧基线修复/重装不能用来恢复新版试点。
+
 ## 1. 环境要求
 
 | 项目 | 要求 |

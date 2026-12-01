@@ -1,85 +1,45 @@
-# 技能三档清单（W3）
+# 技能复用与权限
 
-> 状态：2026-11-26 定稿候选
-> 权威：`ctx.skills` 的实际合并目录 + skills-manager 的停用状态。本文是**指导层默认策略**，不替代技能自己的正文，也不替代用户的任务授权。
-> 相关：[V1 规格](GUIDE-PROJECT-TEMPLATE.md) 第 6 节、[指导流程](GUIDE-FLOW.md)。
+> 2026-12-01 · 保持本机 preset 1.4.7 / guide 5.5，当前为文档整理阶段。专业方法仍按需复用技能；守卫与证据规则不依赖技能正文是否加载。能力取舍归 IR-14，说明问题统一见 [问题汇总](ISSUE-REVIEW.md)，字段见 [当前契约](GUIDE-STATE.md)。
 
-## 1. 分档规则
+## 三个独立判断
 
-| 档 | 谁启动 | 指导层行为 |
-|---|---|---|
-| `auto` | 指导可直接加载 | 只代表“允许自动加载”；有副作用仍检查工作项 `authorization` 的 `write/execute` |
-| `consent` | 用户同意后加载 | 技能级同意，范围明确为 `once`（本次）或 `standing`（以后这类手动技能通过指导入口加载）；任务授权不能替代 |
-| `user` | 用户 `/name` 启动 | 指导只准备 `/name + 具体需求`；高影响清单优先于 frontmatter 的 `modelInvocable` |
-| 不可用 | — | `ctx.skills` 没有、被 skills-manager 停用、或 `model/user` 都不可调用 |
+1. 技能是否在宿主真实目录中存在并启用。
+2. 技能是否允许模型加载，或需要用户亲自调用。
+3. 当前工作项是否适合它、是否已授权相应副作用。
 
-清单优先级：**指导层清单 > 技能 frontmatter**；可用性优先级：**实际目录 > 清单**。
+auto 只代表可加载，不表示能改文件。consent/user 以原生用户技能调用记录为准；模型填写 userStarted 或 skillConsent 没有效果，这两个参数已删除。当前按会话的原生调用记录判断，不提供 standing 同意协议。
 
-## 2. 定稿清单
+分类常量及优先级以 [skill-policy.js](../guide-engine/core/skill-policy.js) 为准；高影响清单优先于 frontmatter。被宿主技能管理器停用的技能不可用，不因指导推荐而恢复。
 
-### auto
+BMAD 受精选名单限制；其他技能并非全部严格白名单，未分类但允许模型调用的技能可能按声明加载并标 review。安装、可见、加载及执行权限分别判断。按问题复用已有技能，不整体搬入提示词，也不因技能内容引入另一套授权、任务清单或强制文档。
 
-| 技能 | 依据 |
-|---|---|
-| `code-review` | 只读审查，模型可调用 |
-| `codebase-design` | 设计词汇/模块接口，模型可调用 |
-| `diagnosing-bugs` | 诊断循环，模型可调用 |
-| `domain-modeling` | 术语/ADR，模型可调用 |
-| `grilling` | 提问压力测试，模型可调用 |
-| `research` | 事实检索，模型可调用 |
-| `tdd` | 测试驱动开发，模型可调用 |
-| `verification-before-completion` | 完成前验证，模型可调用 |
+本机 handoff 技能默认写临时文件。指导的默认接续优先 guide_prepare(action=handoff) 只读生成带来源的消息，复用原项目与 OpenSpec，不自动加载该技能、不新增 handoff.md。用户明确要使用技能或保存文件时，仍服从当前工具与路径边界。
 
-> `writing-plans` 不在此档：本机 skills-manager 当前停用；即使 frontmatter 允许，也不得推荐。
+## 精选 BMAD
 
-### consent
+固定插件 dsh-bmad-method 0.2.6、运行文件 BMAD 6.12.4。指导只开放：
 
-| 技能 | 说明 |
-|---|---|
-| `ask-matt` | 交互式求助 |
-| `grill-me` | 无仓库的澄清访谈 |
-| `retro` | 复盘 |
-| `to-questionnaire` | 生成问卷 |
-| `wait-what` | 解释/对齐；表达服从指导层 |
+- bmad-product-brief、bmad-prd：目标与需求。
+- bmad-architecture：架构取舍。
+- bmad-create-epics-and-stories：需求拆分。
+- bmad-correct-course：需求或计划调整。
+- bmad-code-review：代码审查。
+- bmad-qa-generate-e2e-tests：测试方法。
+- bmad-project-context：项目上下文。
 
-### user
+采用其专业方法，实际分析按顺序完成；不调用其子代理、自主构建、模块开关或更新工具。具体任务保存在 OpenSpec；专业文档可写入 _bmad-output/。
 
-| 技能 | 说明 |
-|---|---|
-| `to-spec` | 写规格 |
-| `to-tickets` | 拆工单 |
-| `wayfinder` | 大范围寻路 |
-| `handoff` | 交接 |
-| `triage` | 分诊 |
-| `setup-matt-pocock-skills` | 配置 tracker |
-| `implement` | 实现 |
-| `implement-spec` | 按 spec 并行实现 |
-| `improve-codebase-architecture` | 架构改进 |
-| `grill-with-docs` | 有仓库的澄清 + 文档 |
+配置、工作流、记忆通过 guide_prepare(action=context, resource=config/workflow/memory) 使用固定脚本。memory 只能写工作区 _bmad-output/ 下的已存在目录。这些上下文不产生验收回执。
 
-### 待审视 / 当前停用
+## OpenSpec 与 guide
 
-| 技能 | 状态 |
-|---|---|
-| `brainstorming` | 当前停用，不推荐 |
-| `executing-plans` | 当前停用，不推荐 |
-| `subagent-driven-development` | 当前停用，不推荐 |
-| `receiving-code-review` | 当前停用，不推荐 |
-| `systematic-debugging` | 当前停用，用 `diagnosing-bugs` 代替 |
-| `test-driven-development` | 当前停用，用 `tdd` 代替 |
-| `writing-plans` | 当前停用，不推荐 |
-| `teach` | 可用但暂不进入三档；需要时按 `user` 处理 |
+OpenSpec 2.2.0 及六个技能随 preset 固定提供；CLI 一律经 guide_openspec，不依赖全局 PATH。是否归档由指导的真实验收门禁判断，技能不能自行跳过。
 
-## 3. 执行边界
+guide 技能源为 [guide-preset/skill/SKILL.md](../guide-preset/skill/SKILL.md)，当前冷安装助手负责备份并同步到用户级目录。正式 manager 发布中的统一安装来源仍属于 R1 收尾，不能把本地安装等同于公开发布完成。
 
-- `auto` 只解决“能不能加载”，不解决“能不能写/执行”。
-- `consent` 只解决“这个技能是否加载”，不是“这项工作是否授权”。
-- `user` 技能即使 `modelInvocable=true`，只要在 `user` 清单里就仍由用户启动；如果技能自身不允许用户启动，才降级为 `auto` 并标 review。
-- 用户发送 `/name` 后先记 `requested`；确认加载成功才记 `loaded`；失败记 `failed`。
-- 不在清单里的技能不会被静默当成“已经审核过”；仍以 `ctx.skills` 的实际目录和 frontmatter 的 `model/user` 权限为准，`guide_prepare` 的 `review` 会提示未审核。`auto`/`consent`/`user` 清单只覆盖本文列出的技能。
+## 记录与表达
 
-## 4. 变更记录
+技能准备、加载、失败由加载入口自动记录；模型不能调用 record_skill 来自述 executed/verified。加载成功不代表工作完成，工作验收归属于工作项及其标准。
 
-| 日期 | 变更 |
-|---|---|
-| 2026-11-26 | W3 定稿候选：移除当前停用的 `writing-plans`；加入 `codebase-design`；明确停用替代和 consent 范围 |
+技能负责专业方法；用户语言、每轮必要的少量问题、进度解释由指导统一。用户说没看懂时直接解释，不为了调用解释技能再要求同意。

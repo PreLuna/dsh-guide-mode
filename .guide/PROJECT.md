@@ -1,7 +1,7 @@
 # 项目简报
 
-> 更新：2026-11-27T01:11:27.969Z · 版本 56 · 更新者：main:manual
-> 写入者类型：manual；覆盖关系：文件比线程新
+> 更新：2026-11-29T06:25:06.349Z · 版本 63 · 更新者：main:codex
+> 写入者类型：main；覆盖关系：未知
 
 ## 目标
 
@@ -9,64 +9,87 @@
 
 ## 现在
 
-W5 V1 验收（本项目 3–5 轮） — 暂缓
+W5 V1 验收（本项目 3–5 轮） — 完成（待验证）
 
 ## 工作项
 
 - [x] **W1** V1 方向、规格与项目简报 — 已验证
   - 为什么：给后续工具一个可验证的数据契约
+  - 此项验收沿用历史记录；未被转换为新版证据或授权。
   - 证据：file docs/GUIDE-PROJECT-TEMPLATE.md；file docs/RESEARCH-PRESET-MECHANISMS.md；用户确认 用户要求补充 basis.writerKind 与 confirmation 证据类型，并同意开始纯核心（2026-11-25 对话）（确认 V1 方向、规格与项目简报可作为后续契约）
   - 验证：已通过 / user confirmation
 - [x] **W2** guide-engine 纯核心 — 已验证
   - 为什么：把 parse / validate / merge / next / freshness / skillPolicy 做成可测函数
   - 完成标准：核心模块可独立运行；52 tests pass；三处规则修正符合用户反馈
-  - 授权：已授权 / write / user
+  - 此项验收沿用历史记录；未被转换为新版证据或授权。
   - 证据：command guide-engine: node --test --test-isolation=none（52 tests pass）；file guide-engine/core/index.js；用户确认 用户确认：六组底层能力独立实现没有问题（2026-11-25 对话）（同意在此基础上修正三处规则并补流程层）
   - 验证：已通过 / user confirmation
 - [x] **W3** 技能三档清单定稿 — 已验证
   - 为什么：决定 guide_prepare 的 auto / consent / user
   - 完成标准：三档清单、停用替代、执行边界写入 docs/GUIDE-SKILLS.md；代码常量同步；用户可复核
+  - 此项验收沿用历史记录；未被转换为新版证据或授权。
   - 前置：用户要求最后定清单（2026-11-26）（met）
   - 证据：file docs/GUIDE-SKILLS.md；file guide-engine/core/skill-policy.js；用户确认 用户要求最后定 W3 清单（2026-11-26 对话）（用户确认三档清单可定稿）
   - 验证：已通过 / user confirmation
 - [x] **W4** 4 个工具与状态块实现 — 已验证
   - 为什么：让指导会话真正使用项目简报
   - 完成标准：4 个工具 + 状态块在 guide preset 注册；adapter/acceptance 测试覆盖
+  - 此项验收沿用历史记录；未被转换为新版证据或授权。
   - 证据：command node --test --test-isolation=none guide-preset/test/adapter.test.mjs guide-preset/test/acceptance.test.mjs（13 adapter/acceptance tests pass）
   - 验证：已通过 / command
-- [ ] **W5** V1 验收（本项目 3–5 轮） — 暂缓
+- [x] **W5** V1 验收（本项目 3–5 轮） — 完成（待验证）
   - 为什么：验证用户是否还能说清在做什么、为什么、下一步、要决定什么
   - 完成标准：用户能用自己的话说清：现在在做什么、为什么、下一步是什么、需要决定什么
-  - 证据：session ab697c76-eb90-4ac2-b36b-d5d879906b16（场景2指导子会话：核对文件、W1 verified、W2 next、最终回复）；session 4330aeb6-32b4-4dc2-8d9d-29d5da9659a9（场景3指导子会话：实际读取、修正 W1、next W2、最终回复）；session b6cecadb-2a87-49c6-bb07-0798c1bb31e3（场景4指导子会话：无下一步、最终回复与正常结束）；file evidence/guide-flow-v1-acceptance-2026-11-26/STATUS.md（技术验收材料齐全；使用体验尚未让用户确认）；session w5-experience-check-2026-11-27（用户能说出 W5/V1 使用体验验收和“体验确认”，但明确表示不清楚、对接下来没有方向；未说清为什么做、下一步是什么、需要自己决定什么。本轮体验确认未通过；W5 保持 doing，不自动标通过。）；用户确认 用户 2026-11-27：暂停，现在收尾 W5（本轮体验确认未通过；用户选择暂停收尾）
-  - 备注：2026-11-27 用户决定暂停并收尾本轮 W5；体验确认未通过（只知道在做 W5，未说清为什么、下一步、需要决定什么），不标 verified。技术验收 W8 保持 verified。
+  - C1：用户能用自己的话说清现在在做什么及哪些技术工作已完成（user，必需）
+  - C2：用户能说明为什么建议当前下一步（user，必需）
+  - C3：用户能说明下一步具体做什么、何时算完成（user，必需）
+  - C4：用户能区分需要自己决定的取舍与 AI 自行处理的实现细节（user，必需）
+  - 证据：session ab697c76-eb90-4ac2-b36b-d5d879906b16（场景2指导子会话：核对文件、W1 verified、W2 next、最终回复）；session 4330aeb6-32b4-4dc2-8d9d-29d5da9659a9（场景3指导子会话：实际读取、修正 W1、next W2、最终回复）；session b6cecadb-2a87-49c6-bb07-0798c1bb31e3（场景4指导子会话：无下一步、最终回复与正常结束）；file evidence/guide-flow-v1-acceptance-2026-11-26/STATUS.md（技术验收材料齐全；使用体验尚未让用户确认）；session w5-experience-check-2026-11-27（用户能说出 W5/V1 使用体验验收和“体验确认”，但明确表示不清楚、对接下来没有方向；未说清为什么做、下一步是什么、需要自己决定什么。本轮体验确认未通过；W5 保持 doing，不自动标通过。）；用户确认 用户 2026-11-27：暂停，现在收尾 W5（本轮体验确认未通过；用户选择暂停收尾）；用户确认 user:cmd-315770fb-2
+  - 备注：2026-11-27 用户决定暂停并收尾本轮 W5；体验确认未通过（只知道在做 W5，未说清为什么、下一步、需要决定什么），不标 verified。技术验收 W8 保持 verified。；2026-11-28 按用户确认的推进顺序恢复，等待本人体验反馈，不因技术回归而标通过。；2026-11-29 用户在本 Codex 会话明确反馈复测通过，认可 W5 体验收尾。原生 session-848ebad0-8482-4b75-af2b-0573d3bac1b2 已通过真人 accept 确认 C1–C4（user:cmd-315770fb-2）；当前未调用 guide_verify，故仅记 done/待程序汇总，不冒充原生 verified，也不再重复要求体验测试。
 - [x] **W6** 三处规则修正与指导流程层 — 已验证
   - 为什么：让下一步、技能授权、合并不确定性符合真实使用
   - 做完能解决：不再机械推荐阻塞项；技能权限与任务授权分开；合并保留待核实
   - 完成标准：三处规则有测试覆盖；八步流程能走通“我想强化指导模式”场景
-  - 授权：已授权 / write / user
+  - 此项验收沿用历史记录；未被转换为新版证据或授权。
   - 证据：command guide-engine: node --test --test-isolation=none（52 tests pass）；file docs/GUIDE-FLOW.md；file guide-engine/core/next.js；file guide-engine/core/skill-policy.js；file guide-engine/core/merge.js；用户确认 用户确认：八步流程已基本覆盖目标，可作为 V1 流程骨架（2026-11-25 评审）
   - 验证：已通过 / user confirmation
 - [x] **W7** 评审修正：冷启动、依据覆盖、结束判定、技能分档 — 已验证
   - 为什么：用户评审指出起部分支、保存时间冒充覆盖、无可行动项误判结束、技能分档偏差
   - 做完能解决：工作项为空时先澄清；事实覆盖与保存时间分开；无可行动项不误判结束；技能权限/同意/授权/范围分开
   - 完成标准：五个验收场景有测试/文档；无 eligible 分支测试通过；技能分档边界测试通过
+  - 此项验收沿用历史记录；未被转换为新版证据或授权。
   - 证据：command guide-engine: node --test --test-isolation=none（58 tests pass）；file docs/GUIDE-FLOW.md；file docs/GUIDE-PROJECT-TEMPLATE.md；file guide-engine/core/next.js；file guide-engine/core/state.js；file guide-engine/core/skill-policy.js；用户确认 用户评审后要求开始适配层与 guide skill 改写（2026-11-25 对话）
   - 验证：已通过 / user confirmation
 - [x] **W8** DSH 适配层与 guide skill 改写 — 已验证
   - 为什么：让指导会话真正读写项目简报、按流程选下一步、复用技能
   - 做完能解决：4 个工具 + 状态块在 guide preset 作用域可用；guide skill 改成项目陪同者
   - 完成标准：适配层单测通过；四工具注册；状态块可渲染；guide skill 可加载；按 2026-11-26 修订范围真机验收：场景1历史证据有效，场景2/3/4有完整证据，场景5延期且非阻断、不计通过
+  - 此项验收沿用历史记录；未被转换为新版证据或授权。
   - 前置：W3 三档清单复核（met）
-  - 授权：已授权 / write / user
   - 证据：command guide-preset: node --test --test-isolation=none guide-preset/test/adapter.test.mjs（6 adapter tests pass）；file guide-preset/index.js；file guide-preset/store.js；file guide-preset/state-block.js；file guide-preset/skill/SKILL.md；file guide-preset/cordis.patch.yml；session b5297bd6-9048-4127-a680-55dd2f6e1267（指导会话读通 v10；guide_next / guide_prepare 写 .guide 被 FS_SANDBOX_DENIED（workspace-write）拒绝）；command guide-preset: node --test --test-isolation=none guide-preset/test/adapter.test.mjs（7 adapter tests pass；含 session sandboxPolicy 传递与错误原样显示）；file guide-preset/store.js；session 7cb72414-2761-49ed-8b9c-ed972dec34eb（父 session-8360843d；冷启动前 4 轮无 guide 工具；22:04 后 stage-complete/coverage 测试；W1 自我验证、W2-W4 未确认、guide_prepare invalid output）；session 522da230-47ef-45bc-bf33-7ca317562a02（父 session-5c3ca928；coverage 正确区分继承历史/简报；未确认就 init；stuck 场景绕过 guide_next；状态仍 W1）；command guide-preset: node --test --test-isolation=none guide-preset/test/adapter.test.mjs（10 adapter tests pass；guide_prepare 输出已 lossless；guide_update payload 改为 action-specific oneOf；add_work_item 支持 completionCriteria/outcome）；command node --test guide-preset/test/adapter.test.mjs（payload contract test）；command node --test guide-engine/test/next.test.mjs && node --test guide-preset/test/adapter.test.mjs（15 core next tests + 11 adapter tests pass；新增 reconcileNext：verified 后刷新 next/currentFocus；add_work_item 支持完成标准/产出）；command node --test guide-engine/test/next.test.mjs && node --test guide-preset/test/adapter.test.mjs（15 core next tests + 11 adapter tests pass；reconcileNext 在 verified 后刷新 next/currentFocus；真实 test 项目 v16 复核：next W1→W3、focus W2→W3）；command node --test --test-isolation=none guide-preset/test/adapter.test.mjs guide-preset/test/acceptance.test.mjs（13 adapter/acceptance tests pass；cold-start + manual-failure 已覆盖）；command node --test --test-isolation=none guide-preset/test/adapter.test.mjs guide-preset/test/acceptance.test.mjs（14 adapter/acceptance tests pass；add_unknown 保留 relevance/at）；command npm test（exit 0；resolve_unknown refresh、D16 refresh coverage、fixture path filter 均通过）；file guide-engine/core/next.js；file guide-preset/store.js；file guide-manager/test/baseline-source.mjs；session 57b2a614-6378-46fe-9a42-0def8f6093d9（隔离验收：场景1 pass（冷启动草案/两问/未确认不推进）；场景2 fail（无 set_goal，停在推理，未加 W2/docs 文件）；场景3-5 未执行）；file evidence/guide-flow-v1-acceptance-2026-11-26/report.md；file evidence/guide-flow-v1-acceptance-2026-11-26/report.md（场景1 pass；场景2两次 fail/环境阻塞；五场景1/5）；file evidence/guide-flow-v1-acceptance-2026-11-26/report.md（预置目标复跑仍被 ACL/启动阻塞；场景1 pass，五场景1/5）；file scripts/acceptance-isolated.py（隔离验收 harness：独立 home/profile/workspace、PID/端口/home 校验、只停隔离 PID、live 前后校验；当前卡在父会话完成后日志/指导子会话启动）；file evidence/guide-flow-v1-acceptance-2026-11-26/automated-2026-11-26/evidence/result.json（自动化跑通 setup/source-linked/host-started；父会话 turn 未完成，未启动指导子会话；五场景仍 1/5）；command npm test（exit 0；全部套件通过；核心 74 / 适配层+冷启动验收 19）；file evidence/guide-flow-v1-acceptance-2026-11-26/automated-2026-11-26-s2-current/evidence/result.json（场景2：W1 verified、next W2、最终回复与 completed turn/end）；file evidence/guide-flow-v1-acceptance-2026-11-26/automated-2026-11-26-s3/evidence/result.json（场景3：实际读取、W1 verified、next W2、观察记录更新、最终回复与 completed turn/end）；file evidence/guide-flow-v1-acceptance-2026-11-26/automated-2026-11-26-s4/evidence/result.json（场景4：next null、全部 verified、无 current 未知、最终回复与 completed turn/end）；file evidence/guide-flow-v1-acceptance-2026-11-26/STATUS.md（范围修订与结果；历史 2/5 保留）
   - 验证：已通过 / 隔离验收（场景2/3/4完整回复 + completed turn/end）+ npm test + 范围复核
   - 备注：场景5真实手动技能失败链路延期、非阻断、不计通过；本轮不扩建技能事件追踪。
 - [x] **W9** payload 契约验收 — 已验证
   - 为什么：确认字段不再靠猜
   - 完成标准：正确字段成功写入；别名被拒绝；payload schema 按 action 区分
+  - 此项验收沿用历史记录；未被转换为新版证据或授权。
   - 父工作项：W8
   - 证据：command node --test --test-isolation=none guide-preset/test/adapter.test.mjs guide-preset/test/acceptance.test.mjs（13 adapter/acceptance tests pass；payload contract 覆盖）；command node --test --test-isolation=none guide-preset/test/adapter.test.mjs guide-preset/test/acceptance.test.mjs（14 adapter/acceptance tests pass；add_unknown 保留 relevance/at）
   - 验证：已通过 / command
+- [x] **W10** 授权与证据受控试点（1.3.1） — 已验证
+  - 为什么：把纸面授权与自述证据接到实际宿主执行
+  - 完成标准：授权守卫、真实检查与失效规则已实现；本地安装及基础入口已核对。此项不代替 W5 体验确认。
+  - 此项验收沿用历史记录；未被转换为新版证据或授权。
+  - 证据：file evidence/feedback-903dda02/live-audit.json（真实 1.3.1 安装及源码核对）；file evidence/feedback-903dda02/native-smoke-131/result.json（原生 SDK 与真实 CLI；不是完整 GUI 体验验收）
+  - 验证：已通过 / 外部程序回归与安装核对；不是 DSH v2 回执
+  - 备注：本会话的外部实测结论。未伪造原生会话回执，不授予任何 DSH 权限；不能凭此直接授权新变更归档。
+- [x] **W11** 字段、工具和验收契约收口（1.4.0） — 已验证
+  - 为什么：消除重复权限和无效入口，明确标准及证据归属
+  - 完成标准：八工具收口；schema 1 备份迁移；逐条验收；跨会话证据与失效；完整回归及原生 SDK 检查通过；冷安装完成。真实重启与体验反馈独立记录。
+  - 此项验收沿用历史记录；未被转换为新版证据或授权。
+  - 证据：file evidence/contract-v2-2026-11-28/test-results-final.json（46 组程序回归通过）；file evidence/contract-v2-2026-11-28/native-smoke/result.json（原生服务注入、逐条验收和跨会话查询通过）；file evidence/contract-v2-2026-11-28/live-install/result.json（冷安装完成，等待用户重启）
+  - 验证：已通过 / 外部程序回归与安装核对；不是 DSH v2 回执
+  - 备注：本会话的外部实测结论。未伪造原生会话回执，不授予任何 DSH 权限；不能凭此直接授权新变更归档。
 
 ## 决策
 
@@ -98,6 +121,8 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
 - **D26** W8 完成标准与验收范围 — 决定：场景1历史证据有效；场景2/3/4有完整证据；场景5延期、非阻断、不计通过；W8 技术验收可 verified；W5 使用体验单独判断；由：用户；理由：按 v1-context-alignment-handoff-2026-11-26 修订旧五场景全 pass 要求，保留历史事实；时间：2026-11-27T00:16:43.963Z
 - **D27** W5 是否随 W8 一起标记完成 — 决定：保持单独判断：已有真实对话材料，但尚未让用户用四问确认使用体验，不自动标通过；由：用户；理由：W5 是使用体验验收，W8 是技术验收；两者不能合并成一个完成结论；时间：2026-11-27T00:16:43.963Z
 - **D28** W5 体验验收如何处理 — 决定：暂停并收尾 W5：本轮体验确认未通过，不标 verified；技术验收 W8 保持 verified；不新增工作项；由：用户；理由：2026-11-27 用户明确选择“暂停，现在收尾 W5”；只说清在做 W5 体验验收，仍无法说清为什么做、下一步、需要决定什么。；时间：2026-11-27T01:11:27.969Z
+- **D29** 本轮契约收口的事实源与推进顺序 — 决定：项目事实、宿主权限与回执、OpenSpec 具体任务、BMAD 专业方法分别负责；先成果回填与契约，再接口瘦身和证据对应，最后独立进行 W5 体验确认。；由：用户；理由：用户明确同意建议和顺序并要求直接推进；实现细节由代理处理，不把程序测试当作用户理解确认。；时间：2026-11-28T09:02:55.997Z
+- **D30** W5 用户体验验收的本轮结论 — 决定：用户认可 1.4.3 复测，W5 体验可以收尾；既有 C1–C4 原生确认保留，最终 verified 等待插件核验汇总。；由：用户；理由：用户明确要求收尾写入结论；实际 accept 会话只有指令和确认回执，没有模型轮次或 guide_verify 调用。；时间：2026-11-29T06:25:06.349Z
 
 ## 未决
 
@@ -111,24 +136,24 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
 
 ## 下一步
 
-- **N1** 暂无下一步：没有登记为当前行动的工作；按 guide_next 的完成/等待/暂缓分类说明，不要把旧动作当作仍有效。
+- 下一步由 guide_next 根据当前记录计算，本文件不保存推荐。这里为空不代表项目完成；仍需核对进行中、阻塞和暂缓事项。
 
 ## 依据
 
 - 本文件创建时间：2026-11-25T17:27:55+08:00
-- 文档保存时间：2026-11-27T01:11:27.969Z
-- 事实覆盖到：2026-11-26T19:30:00+08:00
-- 证据检查：未检查
-- 写入者类型：manual
-- 覆盖关系：文件比线程新
-- 实际读取：scripts/acceptance-isolated.py、automated-2026-11-26
+- 文档保存时间：2026-11-29T06:25:06.349Z
+- 事实覆盖到：2026-11-29T06:25:06.349Z
+- 证据检查：2026-11-29T06:18:01.813Z
+- 写入者类型：main
+- 覆盖关系：未知
+- 实际读取：用户本 Codex 会话 2026-11-29：通过测试，个人认为指导模式 W5 已经可以收尾写进结论、DSH session-848ebad0-8482-4b75-af2b-0573d3bac1b2 command/run seq 4、command/done 与原生确认回执 user:cmd-315770fb-2、file guide-preset/commands.js、file guide-preset/tools/guide-verify.js
 
 <!-- guide-state
 {
-  "schema": 1,
-  "version": 56,
-  "updatedAt": "2026-11-27T01:11:27.969Z",
-  "updatedBy": "main:manual",
+  "schema": 2,
+  "version": 63,
+  "updatedAt": "2026-11-29T06:25:06.349Z",
+  "updatedBy": "main:codex",
   "project": {
     "name": "dsh-guide-mode",
     "goal": "帮助不熟悉软件开发的人看懂项目、决定下一步，并把下一步变成 AI 能执行的具体任务。",
@@ -173,10 +198,15 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
       "verification": {
         "status": "passed",
         "checkedAt": "2026-11-25T18:37:21+08:00",
-        "method": "user confirmation"
+        "method": "user confirmation",
+        "legacy": true
       },
       "updatedAt": "2026-11-25T18:42:22+08:00",
-      "updatedBy": "main:manual"
+      "updatedBy": "main:manual",
+      "acceptanceCriteria": [],
+      "changeRefs": [],
+      "evidenceEpoch": 0,
+      "scopeRevision": 0
     },
     {
       "id": "W2",
@@ -205,17 +235,16 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
       "verification": {
         "status": "passed",
         "checkedAt": "2026-11-25T20:38:28+08:00",
-        "method": "user confirmation"
+        "method": "user confirmation",
+        "legacy": true
       },
       "updatedAt": "2026-11-25T20:38:28+08:00",
       "updatedBy": "main:manual",
       "completionCriteria": "核心模块可独立运行；52 tests pass；三处规则修正符合用户反馈",
-      "authorization": {
-        "granted": true,
-        "scope": "write",
-        "grantedBy": "user",
-        "at": "2026-11-25T20:38:28+08:00"
-      }
+      "acceptanceCriteria": [],
+      "changeRefs": [],
+      "evidenceEpoch": 0,
+      "scopeRevision": 0
     },
     {
       "id": "W3",
@@ -243,7 +272,8 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
       "verification": {
         "status": "passed",
         "checkedAt": "2026-11-26T11:58:23+08:00",
-        "method": "user confirmation"
+        "method": "user confirmation",
+        "legacy": true
       },
       "updatedAt": "2026-11-26T11:58:23+08:00",
       "updatedBy": "main:manual",
@@ -253,7 +283,11 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
           "status": "met"
         }
       ],
-      "completionCriteria": "三档清单、停用替代、执行边界写入 docs/GUIDE-SKILLS.md；代码常量同步；用户可复核"
+      "completionCriteria": "三档清单、停用替代、执行边界写入 docs/GUIDE-SKILLS.md；代码常量同步；用户可复核",
+      "acceptanceCriteria": [],
+      "changeRefs": [],
+      "evidenceEpoch": 0,
+      "scopeRevision": 0
     },
     {
       "id": "W4",
@@ -271,17 +305,22 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
       "verification": {
         "status": "passed",
         "checkedAt": "2026-11-26T11:55:18+08:00",
-        "method": "command"
+        "method": "command",
+        "legacy": true
       },
       "updatedAt": "2026-11-26T11:55:18+08:00",
       "updatedBy": "main:manual",
-      "completionCriteria": "4 个工具 + 状态块在 guide preset 注册；adapter/acceptance 测试覆盖"
+      "completionCriteria": "4 个工具 + 状态块在 guide preset 注册；adapter/acceptance 测试覆盖",
+      "acceptanceCriteria": [],
+      "changeRefs": [],
+      "evidenceEpoch": 0,
+      "scopeRevision": 0
     },
     {
       "id": "W5",
       "title": "V1 验收（本项目 3–5 轮）",
       "why": "验证用户是否还能说清在做什么、为什么、下一步、要决定什么",
-      "status": "deferred",
+      "status": "done",
       "evidence": [
         {
           "kind": "session",
@@ -318,15 +357,57 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
           "ref": "用户 2026-11-27：暂停，现在收尾 W5",
           "at": "2026-11-27T01:11:27.969Z",
           "note": "本轮体验确认未通过；用户选择暂停收尾"
+        },
+        {
+          "kind": "confirmation",
+          "ref": "user:cmd-315770fb-2",
+          "at": "2026-11-29T06:18:00.250Z",
+          "sessionId": "session-848ebad0-8482-4b75-af2b-0573d3bac1b2",
+          "criterionIds": [
+            "C1",
+            "C2",
+            "C3",
+            "C4"
+          ],
+          "evidenceEpoch": 0
         }
       ],
       "verification": {
         "status": "none"
       },
-      "updatedAt": "2026-11-27T01:11:27.969Z",
-      "updatedBy": "main:manual",
+      "updatedAt": "2026-11-29T06:25:06.349Z",
+      "updatedBy": "main:codex",
       "completionCriteria": "用户能用自己的话说清：现在在做什么、为什么、下一步是什么、需要决定什么",
-      "note": "2026-11-27 用户决定暂停并收尾本轮 W5；体验确认未通过（只知道在做 W5，未说清为什么、下一步、需要决定什么），不标 verified。技术验收 W8 保持 verified。"
+      "note": "2026-11-27 用户决定暂停并收尾本轮 W5；体验确认未通过（只知道在做 W5，未说清为什么、下一步、需要决定什么），不标 verified。技术验收 W8 保持 verified。；2026-11-28 按用户确认的推进顺序恢复，等待本人体验反馈，不因技术回归而标通过。；2026-11-29 用户在本 Codex 会话明确反馈复测通过，认可 W5 体验收尾。原生 session-848ebad0-8482-4b75-af2b-0573d3bac1b2 已通过真人 accept 确认 C1–C4（user:cmd-315770fb-2）；当前未调用 guide_verify，故仅记 done/待程序汇总，不冒充原生 verified，也不再重复要求体验测试。",
+      "acceptanceCriteria": [
+        {
+          "id": "C1",
+          "text": "用户能用自己的话说清现在在做什么及哪些技术工作已完成",
+          "method": "user",
+          "required": true
+        },
+        {
+          "id": "C2",
+          "text": "用户能说明为什么建议当前下一步",
+          "method": "user",
+          "required": true
+        },
+        {
+          "id": "C3",
+          "text": "用户能说明下一步具体做什么、何时算完成",
+          "method": "user",
+          "required": true
+        },
+        {
+          "id": "C4",
+          "text": "用户能区分需要自己决定的取舍与 AI 自行处理的实现细节",
+          "method": "user",
+          "required": true
+        }
+      ],
+      "changeRefs": [],
+      "evidenceEpoch": 0,
+      "scopeRevision": 1
     },
     {
       "id": "W6",
@@ -372,16 +453,15 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
       "verification": {
         "status": "passed",
         "checkedAt": "2026-11-25T20:59:19+08:00",
-        "method": "user confirmation"
-      },
-      "authorization": {
-        "granted": true,
-        "scope": "write",
-        "grantedBy": "user",
-        "at": "2026-11-25T20:38:28+08:00"
+        "method": "user confirmation",
+        "legacy": true
       },
       "updatedAt": "2026-11-25T20:59:19+08:00",
-      "updatedBy": "main:manual"
+      "updatedBy": "main:manual",
+      "acceptanceCriteria": [],
+      "changeRefs": [],
+      "evidenceEpoch": 0,
+      "scopeRevision": 0
     },
     {
       "id": "W7",
@@ -432,10 +512,15 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
       "verification": {
         "status": "passed",
         "checkedAt": "2026-11-25T21:15:06+08:00",
-        "method": "user confirmation"
+        "method": "user confirmation",
+        "legacy": true
       },
       "updatedAt": "2026-11-25T21:15:06+08:00",
-      "updatedBy": "main:manual"
+      "updatedBy": "main:manual",
+      "acceptanceCriteria": [],
+      "changeRefs": [],
+      "evidenceEpoch": 0,
+      "scopeRevision": 0
     },
     {
       "id": "W8",
@@ -632,13 +717,8 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
       "verification": {
         "status": "passed",
         "method": "隔离验收（场景2/3/4完整回复 + completed turn/end）+ npm test + 范围复核",
-        "checkedAt": "2026-11-27T00:16:43.963Z"
-      },
-      "authorization": {
-        "granted": true,
-        "scope": "write",
-        "grantedBy": "user",
-        "at": "2026-11-25T21:15:06+08:00"
+        "checkedAt": "2026-11-27T00:16:43.963Z",
+        "legacy": true
       },
       "updatedAt": "2026-11-27T00:16:43.963Z",
       "updatedBy": "main:manual",
@@ -648,7 +728,11 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
           "status": "met"
         }
       ],
-      "note": "场景5真实手动技能失败链路延期、非阻断、不计通过；本轮不扩建技能事件追踪。"
+      "note": "场景5真实手动技能失败链路延期、非阻断、不计通过；本轮不扩建技能事件追踪。",
+      "acceptanceCriteria": [],
+      "changeRefs": [],
+      "evidenceEpoch": 0,
+      "scopeRevision": 0
     },
     {
       "id": "W9",
@@ -674,10 +758,96 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
       "verification": {
         "status": "passed",
         "checkedAt": "2026-11-26T11:55:18+08:00",
-        "method": "command"
+        "method": "command",
+        "legacy": true
       },
       "updatedAt": "2026-11-26T13:17:20+08:00",
-      "updatedBy": "main:manual"
+      "updatedBy": "main:manual",
+      "acceptanceCriteria": [],
+      "changeRefs": [],
+      "evidenceEpoch": 0,
+      "scopeRevision": 0
+    },
+    {
+      "title": "授权与证据受控试点（1.3.1）",
+      "why": "把纸面授权与自述证据接到实际宿主执行",
+      "completionCriteria": "授权守卫、真实检查与失效规则已实现；本地安装及基础入口已核对。此项不代替 W5 体验确认。",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "evidence/feedback-903dda02/live-audit.json",
+          "at": "2026-11-28T09:02:55.997Z",
+          "hash": "sha256:0c0cca95cda03d099797de9a35cd33deec043cc94daf2b83f597453c8b46e9ee",
+          "note": "真实 1.3.1 安装及源码核对"
+        },
+        {
+          "kind": "file",
+          "ref": "evidence/feedback-903dda02/native-smoke-131/result.json",
+          "at": "2026-11-28T09:02:55.997Z",
+          "hash": "sha256:a06215916e9e617e1a40c84e73294bb7560c2ab151e3cee7011d1dfe32da5ac3",
+          "note": "原生 SDK 与真实 CLI；不是完整 GUI 体验验收"
+        }
+      ],
+      "id": "W10",
+      "status": "verified",
+      "goalRelevance": "current",
+      "acceptanceCriteria": [],
+      "changeRefs": [],
+      "evidenceEpoch": 0,
+      "scopeRevision": 0,
+      "updatedAt": "2026-11-28T09:02:55.997Z",
+      "updatedBy": "main:codex",
+      "verification": {
+        "status": "passed",
+        "checkedAt": "2026-11-28T09:02:55.997Z",
+        "method": "外部程序回归与安装核对；不是 DSH v2 回执",
+        "legacy": true
+      },
+      "note": "本会话的外部实测结论。未伪造原生会话回执，不授予任何 DSH 权限；不能凭此直接授权新变更归档。"
+    },
+    {
+      "title": "字段、工具和验收契约收口（1.4.0）",
+      "why": "消除重复权限和无效入口，明确标准及证据归属",
+      "completionCriteria": "八工具收口；schema 1 备份迁移；逐条验收；跨会话证据与失效；完整回归及原生 SDK 检查通过；冷安装完成。真实重启与体验反馈独立记录。",
+      "evidence": [
+        {
+          "kind": "file",
+          "ref": "evidence/contract-v2-2026-11-28/test-results-final.json",
+          "at": "2026-11-28T09:02:55.997Z",
+          "hash": "sha256:8f225428c587a017bca1600b31776dcd060d1b2552b2059f1360ece1adeb2721",
+          "note": "46 组程序回归通过"
+        },
+        {
+          "kind": "file",
+          "ref": "evidence/contract-v2-2026-11-28/native-smoke/result.json",
+          "at": "2026-11-28T09:02:55.997Z",
+          "hash": "sha256:a7d7e0754db10b3fbd00d3d43fe48f981db3f105b1597ad118d4d02dc1f7e9b0",
+          "note": "原生服务注入、逐条验收和跨会话查询通过"
+        },
+        {
+          "kind": "file",
+          "ref": "evidence/contract-v2-2026-11-28/live-install/result.json",
+          "at": "2026-11-28T09:02:55.997Z",
+          "hash": "sha256:cdaeb0971fb5c54a5b069878acbdd298bcbb3c4b116d73a4effc2cf8fe279d03",
+          "note": "冷安装完成，等待用户重启"
+        }
+      ],
+      "id": "W11",
+      "status": "verified",
+      "goalRelevance": "current",
+      "acceptanceCriteria": [],
+      "changeRefs": [],
+      "evidenceEpoch": 0,
+      "scopeRevision": 0,
+      "updatedAt": "2026-11-28T09:02:55.997Z",
+      "updatedBy": "main:codex",
+      "verification": {
+        "status": "passed",
+        "checkedAt": "2026-11-28T09:02:55.997Z",
+        "method": "外部程序回归与安装核对；不是 DSH v2 回执",
+        "legacy": true
+      },
+      "note": "本会话的外部实测结论。未伪造原生会话回执，不授予任何 DSH 权限；不能凭此直接授权新变更归档。"
     }
   ],
   "decisions": [
@@ -904,6 +1074,22 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
       "decidedBy": "user",
       "rationale": "2026-11-27 用户明确选择“暂停，现在收尾 W5”；只说清在做 W5 体验验收，仍无法说清为什么做、下一步、需要决定什么。",
       "at": "2026-11-27T01:11:27.969Z"
+    },
+    {
+      "id": "D29",
+      "question": "本轮契约收口的事实源与推进顺序",
+      "choice": "项目事实、宿主权限与回执、OpenSpec 具体任务、BMAD 专业方法分别负责；先成果回填与契约，再接口瘦身和证据对应，最后独立进行 W5 体验确认。",
+      "rationale": "用户明确同意建议和顺序并要求直接推进；实现细节由代理处理，不把程序测试当作用户理解确认。",
+      "decidedBy": "user",
+      "at": "2026-11-28T09:02:55.997Z"
+    },
+    {
+      "id": "D30",
+      "question": "W5 用户体验验收的本轮结论",
+      "choice": "用户认可 1.4.3 复测，W5 体验可以收尾；既有 C1–C4 原生确认保留，最终 verified 等待插件核验汇总。",
+      "decidedBy": "user",
+      "rationale": "用户明确要求收尾写入结论；实际 accept 会话只有指令和确认回执，没有模型轮次或 guide_verify 调用。",
+      "at": "2026-11-29T06:25:06.349Z"
     }
   ],
   "unknowns": [
@@ -977,22 +1163,24 @@ W5 V1 验收（本项目 3–5 轮） — 暂缓
   "next": null,
   "basis": {
     "threadId": "main:manual",
-    "writerKind": "manual",
+    "writerKind": "main",
     "threadCreatedAt": "2026-11-25T17:27:55+08:00",
     "inheritedEventCount": 0,
     "stale": false,
     "staleReason": null,
-    "coverage": "thread-behind-state",
+    "coverage": "unknown",
     "observedThrough": {
-      "at": "2026-11-26T19:30:00+08:00",
+      "at": "2026-11-29T06:25:06.349Z",
       "sessionId": null,
       "turnEndSeq": null,
       "sources": [
-        "scripts/acceptance-isolated.py",
-        "automated-2026-11-26"
+        "用户本 Codex 会话 2026-11-29：通过测试，个人认为指导模式 W5 已经可以收尾写进结论",
+        "DSH session-848ebad0-8482-4b75-af2b-0573d3bac1b2 command/run seq 4、command/done 与原生确认回执 user:cmd-315770fb-2",
+        "file guide-preset/commands.js",
+        "file guide-preset/tools/guide-verify.js"
       ]
     },
-    "evidenceCheckedAt": null
+    "evidenceCheckedAt": "2026-11-29T06:18:01.813Z"
   },
   "conflicts": []
 }

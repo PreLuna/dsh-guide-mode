@@ -1,6 +1,6 @@
 # DSH 指导模式
 
-在 DSH 主会话旁运行继承上下文的指导会话，用独立 `guide` preset 提供建议或直接修改工作区。指导会话可以并行于主会话的 goal，同时通过 sidebar 专区、准入控制、结算防护和独立 manager 管理。
+在 DSH 主会话旁运行继承上下文的指导会话，用独立 `guide` preset 核对事实、解释项目，并在真人授权的工作包内推进。指导会话可以并行于主会话的 goal，同时通过 sidebar 专区、准入控制、结算防护和独立 manager 管理。
 
 ## 功能
 
@@ -16,21 +16,23 @@
 
 ## 当前版本
 
+截至 2026-12-01，本机 desktop 已冷安装 preset **1.4.7** / guide skill **5.5**：九个指导工具、schema 2、逐条验收和明确来源的跨会话证据。核心执行已复测，说明准确性仍有问题。当前暂停微调与安装，统一整理历轮原因，见 [问题汇总](docs/ISSUE-REVIEW.md)；代码规则见 [契约](docs/GUIDE-STATE.md)，证据见 [集成测试](docs/INTEGRATION-TEST.md)。
+
 | 项目 | 值 |
 |---|---|
-| 最新 Release | `guide-v1.6.1` |
+| 仓库记录的已发布 Release | `guide-v1.6.1` |
 | manager | `1.4.2`（live `1.4.2`） |
-| 六组件 | `1.2.1`（live `1.2.1`） |
+| 已发布六组件基线 | `1.2.1`；本机 preset 另装 `1.4.7`，其余沿用既有组合 |
 | 支持基线 | DSH `0.2.1-rc.3`、Cordis `4.0.5`、better-sidebar `0.28.2` |
 | 分发 | GitHub Releases；npm 未发布，包为 `private:true` / `UNLICENSED` |
 
-本机 live 已升级到 manager 1.4.2 + 六组件 1.2.1；`guide-v1.6.1` 已发布并完成自升级。
+manager 1.4.2 / `guide-v1.6.1` 的发布与自升级是历史已完成事项；本机新 preset 的冷安装与该发布组合分别记录。个人安装通过不代表 manager 的发布清单已经纳入新 preset。
 
-> 指导流程 V1 的适配层（4 个工具 + 状态块）**尚未进入发布包**：`guide-v1.6.1` 的 preset 1.2.1 仍是 persona-only，live 跑的是开发副本。直接重装/修复 preset 会退回旧行为；发布与同步缺口见 [限制与兼容](docs/LIMITS.md)。
+> 九工具适配层尚未进入上述已发布组合：该 Release 的 preset 1.2.1 仍是 persona-only；本机当前使用经过包、安装文件与加载核对的本地 1.4.7。按旧发布基线重装/修复 preset 会退回旧行为，发行收口单独归为 IR-16，见 [问题汇总](docs/ISSUE-REVIEW.md)。
 
-> 本轮已发布：manager 1.4.2（仅显示修正，组件基线保持 1.2.1）；live 自升级已完成。
+> 本轮文档整理没有发布新包，也不改变本机安装。
 
-> **版本线**：`1.1.1` / `1.2.0` 属于 `codex/phase5d4-release-series` 的升级验收测试版本，不是主线；`guide-v1.3.0`～`v1.5.0` 使用 `1.1.0` 基线，`guide-v1.6.0` 起统一到 `1.2.1`。组件版本因此不保证单调递增，管理器只按发布清单的精确 pin 与兼容组合选版本，不按 semver 取“最新”。本轮统一到 `1.2.1`；下一次修改任一组件必须使用未发布过的更高版本（`1.1.0` / `1.1.1` / `1.2.0` / `1.2.1` 已被占用，同版本改字节会被发布校验拒绝）。
+> **版本线**：`1.1.1` / `1.2.0` 属于 `codex/phase5d4-release-series` 的升级验收测试版本，不是主线；`guide-v1.3.0`～`v1.5.0` 使用 `1.1.0` 基线，`guide-v1.6.0` 起统一到 `1.2.1`。组件版本因此不保证单调递增，管理器只按发布清单的精确 pin 与兼容组合选版本，不按 semver 取“最新”。发布基线和后来的本机 1.4.x 试点是不同记录；不得在相同已发布版本上替换包字节。
 
 ## 安装
 
@@ -55,7 +57,7 @@
 以下不随插件打包，使用各自入口管理：
 
 - `dsh-better-sidebar`：官方 sidebar 宿主；
-- `guide` skill：用户级指导 persona；缺失时 preset 明确降级；
+- `guide` skill：按需指导方法；本机同步 5.5，固定 persona 来自 preset，技能正文不是权限来源；
 - `@michengai/dsh-skills-manager`：技能管理深链；不是运行必需。
 
 详细步骤见 [安装与升级](docs/INSTALLATION.md)。
@@ -70,57 +72,21 @@
 
 详细行为见 [使用指南](docs/USER-GUIDE.md)。
 
-## 管理页
+## 管理页与运维
 
-「插件 → 指导」页面分为：
-
-- **安装与重启进度**：当前执行任务和进度；
-- **远端发布来源**：检查公开 Release、下载准备、预览计划、自动执行；
-- **开发 link 来源迁移**：清点 link、比较内容、迁移到固定缓存；
-- **安装组件**：首次安装缺失组件；
-- **组件升级与包版本恢复**：兼容组合升级和旧版本恢复；
-- **卸载、修复与管理器升级**：维护操作；
-- **包缓存**：检查/重建七个自有包的固定缓存；
-- **硬中断恢复**：仅在检测到未完成事务时显示，提供只读诊断和外部恢复助手。
-
-完整说明见 [使用指南](docs/USER-GUIDE.md)。
-
-## 运维与恢复
-
-关键原则：
-
-- 包操作使用官方 profile 锁；
-- 升级/迁移前备份 profile 四文件、旧包和配置；
-- 失败自动恢复；恢复失败时保持 Host 停止并保留回执；
-- 不盲删 pending，不重置用户会话；
-- 缓存重建只写缓存，不改依赖。
-
-以下命令在仓库或 manager 包根目录执行；日常操作优先使用管理页。
-
-```powershell
-# 硬中断只读诊断
-node guide-manager/helper/recover-hard-interrupt.mjs --profile <profile>
-
-# 迁移事务恢复
-guide-manager/helper/migrate-guide-manager.cmd -Profile <profile>
-
-# 缓存重建（本地可信发布目录）
-node guide-manager/helper/rebuild-cache.mjs --profile <profile> --catalog <release-catalog.json> --apply
-```
-
-完整流程、备份位置和外部恢复命令见 [维护与恢复](docs/MAINTENANCE.md)。
+「插件 → 指导」页负责安装/升级/恢复/卸载、远端来源、link 迁移、包缓存和硬中断恢复。页面操作见 [使用指南](docs/USER-GUIDE.md)；关键原则、备份和恢复命令见 [维护与恢复](docs/MAINTENANCE.md)。
 
 ## 文档
 
+指导能力先看这三份；安装、使用和运维文档收在索引里。
+
 | 文档 | 内容 |
 |---|---|
-| [文档索引](docs/README.md) | 用户、维护者、开发者入口 |
-| [安装与升级](docs/INSTALLATION.md) | 环境要求、首次安装、升级、迁移、缓存重建、回退 |
-| [使用指南](docs/USER-GUIDE.md) | 指导会话、goal、sidebar、归档、管理页 |
-| [维护与恢复](docs/MAINTENANCE.md) | 目录、备份、锁、故障恢复、发布运维 |
-| [架构](docs/ARCHITECTURE.md) | 包结构、Host 服务、事务与安全边界 |
-| [开发](docs/DEVELOPMENT.md) | 本地开发、测试、构建、发布流程 |
-| [限制与兼容](docs/LIMITS.md) | 支持版本、已知缺口、许可证 |
+| [指导流程](docs/GUIDE-FLOW.md) | 八步流程、触发时机、资格过滤、停止条件 |
+| [项目简报与工具契约](docs/GUIDE-STATE.md) | `.guide/PROJECT.md` 字段、合并、4 个工具、状态块、已知冲突 |
+| [技能分档](docs/GUIDE-SKILLS.md) | auto / consent / user / pending 与执行边界 |
+| [文档索引](docs/README.md) | 全部文档入口 |
+| [限制与兼容](docs/LIMITS.md) | 支持版本、未实现、已知冲突、许可证 |
 | [变更记录](CHANGELOG.md) | 各版本发布内容 |
 
 ## 仓库结构

@@ -1,19 +1,53 @@
 # 文档
 
+当前处于文档整理与统一研究阶段，保持本机 preset 1.4.7 / guide 5.5，不追加代码微调、安装或同版复测。先读 [历轮问题与原因汇总](ISSUE-REVIEW.md)，需要代码事实再看 [契约](GUIDE-STATE.md)，需要原始轮次再看 [测试记录](INTEGRATION-TEST.md)。
+
+## 先区分：运行指令与说明文档
+
+| 类型 | 位置 | 是否被插件读取 |
+|---|---|---|
+| preset persona | `guide-preset/cordis.patch.yml` | 是，每轮注入 |
+| 9 个工具 + 状态块 | `guide-preset/tools/*.js`、`guide-preset/state-block.js` | 是（仅 `guide` preset；主会话不可用） |
+| `guide` skill 源 | `guide-preset/skill/SKILL.md` | 复制到 `%DSH_HOME%/skills/guide/SKILL.md` 后由指导会话加载 |
+| 项目状态 | `.guide/PROJECT.md` | 是，工具读写 |
+| 本目录及根 README、CHANGELOG | `docs/`、`README.md` | 否，只给人看 |
+
+## 指导能力
+
+| 文档 | 内容 |
+|---|---|
+| [历轮问题与原因汇总](ISSUE-REVIEW.md) | 问题去重、已修/复发/后置、原因置信度与统一研究边界；当前问题清单只在此维护 |
+| [当前集成测试](INTEGRATION-TEST.md) | 1.4 契约收口、迁移、逐条验收、跨会话与重启测试 |
+| [说明准确性复测记录与原操作单](EXPLANATION-RETEST.md) | 已完成 A–D/E1 的方法、结果和限制；不是新的测试任务 |
+| [指导流程](GUIDE-FLOW.md) | 八步流程、触发时机、资格过滤、技能复用、停止条件、怎么判断可用 |
+| [项目简报与工具契约](GUIDE-STATE.md) | schema 2、九种业务动作、九工具、诊断/概览/交接、迁移与证据来源 |
+| [W5 体验验收留存](W5-EXPERIENCE-TEST.md) | 已收尾的体验标准与历史方法，不要求再次恢复 W5 |
+| [技能分档](GUIDE-SKILLS.md) | auto / consent / user / pending、执行边界、当前代码行为 |
+
+## 使用与运维
+
 | 文档 | 面向 | 内容 |
 |---|---|---|
+| [长期路线](ROADMAP.md) | 维护者 | 规划方向与每版收尾规则；不是实现事实 |
 | [安装与升级](INSTALLATION.md) | 用户 | 环境、首次安装、升级、迁移、缓存、回退 |
 | [使用指南](USER-GUIDE.md) | 用户 | 指导会话、goal、sidebar、归档、管理页 |
 | [维护与恢复](MAINTENANCE.md) | 维护者 | 目录、备份、事务、硬中断恢复、发布运维 |
-| [架构](ARCHITECTURE.md) | 开发者 | 包结构、Host 服务、事务、发布与安全边界 |
+| [限制与兼容](LIMITS.md) | 所有人 | 支持范围、未实现、验证缺口、已知代码/策略冲突 |
+
+## 架构与开发
+
+| 文档 | 面向 | 内容 |
+|---|---|---|
+| [架构](ARCHITECTURE.md) | 开发者 | 包结构、Host 服务、事务与安全边界 |
+| [约束对照](CONSTRAINTS.md) | 维护者 | 指导模式 vs 教练模式：约束分层、六个执行缺口、优先级 |
+| [预设工具取舍](PRESET-TOOL-TRADEOFFS.md) | 维护者 | 缺失工具的逐项收益/代价/结论/重评条件，改工具面前先看 |
 | [开发](DEVELOPMENT.md) | 开发者 | 本地环境、测试、构建、发布流程 |
-| [限制与兼容](LIMITS.md) | 所有人 | 支持版本、未实现能力、验证缺口、许可证 |
-| [研究报告：预设机制与指导模式演进](RESEARCH-PRESET-MECHANISMS.md) | 维护者/研究者 | 预设强度来源、DSH 默认预设解剖、教练模式案例、指导模式诊断与蓝图 |
-| [项目简报与指导引擎 V1 规格](GUIDE-PROJECT-TEMPLATE.md) | 维护者/设计者 | `.guide/PROJECT.md` 模板、字段校验、多写者合并算法、4 个工具契约、技能策略、验收 |
-| [指导流程 V1](GUIDE-FLOW.md) | 维护者/设计者 | 八步流程、触发时机、依据获取、资格过滤、技能复用、不确定性与验收 |
-| [技能三档清单](GUIDE-SKILLS.md) | 维护者/设计者 | W3 定稿候选：auto/consent/user、停用替代、执行边界 |
-| [指导流程 V1 验收清单](ACCEPTANCE-V1.md) | 维护者/验收者 | 五场景步骤、判据、证据目录；用户自跑的验收清单 |
-| [规格：V1 交付（合并→提交→隔离装机→验收）](specs/v1-flow-delivery.md) | 维护者/执行者 | 问题与方案、用户故事、装机与验收决策、测试缝隙、范围边界 |
 | [变更记录](../CHANGELOG.md) | 所有人 | 版本发布内容 |
 
-根目录 [README](../README.md) 提供产品概览和快速开始。
+## 历史文档
+
+2026-11-27 起，旧的研究报告、交付规格、交接文档和验收清单已删除；其中仍然有效的结论已并入 `GUIDE-STATE.md`、`GUIDE-FLOW.md` 和 `LIMITS.md`。原始执行证据仍保留在 `evidence/`，不随文档维护。
+
+当前项目状态以 [`.guide/PROJECT.md`](../.guide/PROJECT.md) 为准。
+
+问题研究以 ISSUE-REVIEW 为入口，公开字段以 GUIDE-STATE 为准，发布组合与个人本机安装分别记录。历史施工/安装记录里的“当前”仅指当时，不直接作为现在的待办。文档整理不会自动更新运行提示或项目状态。
