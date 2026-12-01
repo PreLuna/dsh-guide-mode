@@ -1,45 +1,81 @@
 # guide-preset
 
-指导模式的 `guide` persona、四工具适配层和纯核心副本。
+指导模式的 persona、九工具适配层、宿主权限守卫，以及可独立安装的纯核心副本。
 
-## 组成
+> 2026-12-01 文档校准：本机已安装 1.4.7 / guide 5.5，尚未进入正常发布组合。当前暂停微调与安装，统一研究见 [问题汇总](../docs/ISSUE-REVIEW.md)。本次只改文档源码，不替换旧安装包或已安装文件。
 
-| 文件 | 作用 |
+## 1.4.7 只读事实与上下文（本机已安装，说明仍有问题）
+
+guide_brief(read) 每次重读项目并计算已登记文件证据与当前会话覆盖的新鲜度；refresh 保留为同义兼容入口，旧内部写回 refresh 已移除。返回 readReport 区分本次计算时间、项目保存的证据检查时间、可比较文件证据与未核对项；两者均不写回时间/观察覆盖，不运行测试、不追溯完整回执历史。
+
+简报、overview、handoff、状态和缓存摘要都限定索引范围：空索引、代次 0、时间未登记不证明历史从未执行。当前可核实的执行事实仍通过原始回执及 guide_verify 判断；消息不授予权限或改变验收条件。
+
+固定 persona 从 4199 字符缩至 1785 字符，动态块优先呈现权限/预算和缓存事实；具体读/验收结果在相应工具返回中说明，专业方法沿用按需技能。保留充分解释、实际下一步、正常讨论中的理解证据与正式确认边界。guide 技能源为 v5.5；九工具输入、项目 schema 2 与授权/验收规则不变。
+
+本机 Windows 宿主隔离仅作独立试验，未默认启用：D 盘样例在 ACL 设置阶段 Win32 5；临时样例可写项目产物/缓存并拒绝外部写入，但 node/npm 测试框架启动子进程 spawn EPERM。读取、网络与项目内 .guide 保护不能据此视为已隔离。证据在工作区 evidence/context-boundaries-2026-11-30，不能用旧 danger-full-access 的真实会话冒充隔离验证。
+
+## 1.4.6 诊断、概览与核验范围（六项功能真实复测通过）
+
+新增 guide_probe：project 仅读固定清单声明，changes 查看当前 Git 根目录状态或指定单文件的工作区/暂存区差异。这个诊断入口不接收自由命令字符串；execute 的原生 shell 另受真人授权和宿主策略约束。Git 查询有界、禁止自动取回远程对象，并关闭 fsmonitor、外部 diff/textconv 与内容过滤器，不写工作区或索引。支持工作区外的 Git 2.49 及以上；配置无法完整核对、链接、越界或不适配时拒绝诊断。宿主 Node 版本不是项目环境测量；诊断输出不是验收凭证。
+
+guide_brief(view=overview) 从原状态只读投影当前、候选下一步、待决定和依据；guide_prepare(action=handoff) 生成引用原文件的交接消息，不创建新 MD、不调用 handoff 技能、不转移授权。技能按需复用，不扩建另一套测试或任务平台。
+
+guide_verify 明确 selected/indexed 核验范围。missing 不推断历史未执行；最多核对近 32 条范围外索引，已验证的其他当前回执仅用于解释，不影响本次验收结果。schema 2、权限与失败预算规则保持不变，guide 技能源为 v5.4；旧八工具输入保持兼容。
+
+## 1.4.5 状态反馈与说明准确性
+
+guide_check 和 guide_verify 在结果中返回 effects（本工具实际写入情况）与 currentState（结束后重新读取的项目、权限和预算状态）；guide_control(status) 同时刷新项目缓存。模型展示先用最新版本、验收状态、预算和恢复条件，近期回执仅显示最后六条摘要，原始完整运行信息仍可追溯。读取失败清除旧缓存并标明未知，不沿用旧简报。
+
+真人 plan/execute 重新授权开启新预算，成功、验收与回执失效不清零；核查会写入证据索引，验收通过会写入结果，均不能泛称只读。清理已确认的超时可在本会话重新授权恢复。guide 技能源更新至 v5.3；八个工具和输入参数、项目 schema 2、宿主权限及回执核验规则保持兼容，不新增持久化字段或状态。
+
+## 1.4.4 读图与测试时限
+
+允许只读 read_image。测试默认请求 5 分钟，通过 guide-engine 配置 testTimeoutMs 在 60000–1800000 毫秒范围内调整；宿主可进一步限制，结果显示实际时限和耗时。超时、取消、执行异常和不完整检查不计功能失败，保留输出、使旧依据需重核并暂停执行；人工重新授权后才能重试。清理未确认时保持执行阻断。OpenSpec/BMAD 命令仍保留原两分钟请求值。
+
+## 1.4.3 解释与体验引导调整
+
+persona、每轮状态提示与 guide v5.1 同步：说明保持充分，按用户疑点展开；下一步包含实际行动、理由和完成条件。理解证据可来自正常讨论中的具体解释、选择理由与修正，不按固定四问考试。只读核对后可解释与提出暂定建议，观察未写回不强求规划授权；实际副作用与正式验收仍走原有守卫和回执链。schema 2 的空 next 不再显示为“暂无下一步”。
+
+## 1.4.2 反馈扩展加载修复
+
+1.4.1 只验证了组件本身，遗漏真实桌面的模块发现路径，普通新建会话仍未加载反馈扩展。现在通过根 Loader 的独立入口加载客户端反馈；包根导出 feedback-host.js，不注册模型服务，预设通过 `/engine` 子路径继续挂载八工具、命令和授权守卫。原生加载检查覆盖根入口、实际客户端模块表、脚本服务与组件注册。
+
+## 1.4.1 指令反馈修复
+
+新会话只发送 `/guide-mode` 时也显示指令和结果；通过原生客户端扩展增加指导记录标题，保留宿主原有结果卡片，不启动模型、不改宿主文件。找不到工作项时展示当前目录与可用编号，不执行迁移、授权或附带任务。旧会话的隐藏指令可通过日志重放重新显示。
+
+## 1.4.0 本地契约收口
+
+项目 schema 2，模型工具契约 2。组件与 manager 的握手 contract 仍为 1；管理器旧发布基线可能显示版本组合未验证，本地试点未公开发布。
+
+- 默认讨论只读；真人 setup 建档、migrate 迁移、add 新增项目工作包、resume 恢复暂缓项，plan/execute 授权当前范围。
+- 当前权限在宿主会话中，项目 JSON 不保存授权；模型不能填写授权参数。新分叉不继承授权。
+- guide_brief/read/refresh 与 guide_next 均只读，next 落盘为 null。模型更新仅限九种业务动作。
+- acceptanceCriteria 逐条声明 test/user/review 及检查方式；guide_verify 汇总所有必需项，不接收模型 verdict。
+- guide_check 实际读文件或运行绑定的 node/npm 测试，索引可追溯原始会话；失败代次与范围修订防止旧证据、旧权限复活。
+- OpenSpec 2.2.0 和六个技能固定随包，create 自动绑定工作包；具体任务不在 .guide 重复维护。归档核对当前验收与规格快照。
+- dsh-bmad-method 0.2.6 提供精选专业技能；上下文准备归 guide_prepare，不冒充验收证据。
+- 同次授权累计三次实际失败后停止；用户重新授权恢复预算。成功检查和验收不清零预算。
+- 子代理、workflow、后台任务、额外 todo、模型 goal 工具及原生计划模式不挂入指导预设；普通会话不变。
+
+## 工具
+
+| 工具 | 职责 |
 |---|---|
-| `cordis.patch.yml` | 插入 `guide` preset；persona + 工具面 + 状态块 |
-| `index.js` | 适配层入口 `guide-engine`，挂载 4 个工具 + `systemPrompt.context` 状态块 |
-| `store.js` | `.guide/PROJECT.md` 读/写、版本冲突重读合并、证据 hash、`observedThrough` |
-| `state-block.js` | 每轮状态块（目标/当前/建议下一步/waiting/skipped/依据/规则） |
-| `tools/guide-*.js` | `guide_brief` / `guide_next` / `guide_prepare` / `guide_update` |
-| `engine/` | `guide-engine/core` 的同步副本；`node scripts/sync-guide-engine.mjs --check` 检查漂移 |
-| `skill/SKILL.md` | `guide` skill 的仓库源；安装到 `%DSH_HOME%/skills/guide/SKILL.md` |
+| guide_brief | 只读简报和新鲜度 |
+| guide_next | 只读计算下一步 |
+| guide_prepare | 技能加载与专业上下文准备 |
+| guide_update | 目标、工作包、标准、决定、未决、焦点、观察来源 |
+| guide_check | 实际取证和测试 |
+| guide_verify | 逐条计算验收结果 |
+| guide_control | 真实运行状态与暂停 |
+| guide_openspec | 受控 CLI、绑定与归档 |
+| guide_probe | 固定项目清单与本地 Git 状态/单文件差异诊断，不写回或签发验收 |
 
-## 引导流程
+## 兼容与恢复
 
-八步：依据 → 目标/进度 → 人话说明 → 一个下一动作 → 技能/输入 → 执行/交接 → 检查结果 → 更新进度。
+schema 1 可读；首次授权迁移或写入前，将原文备份到项目 `.guide/migrations/`。备份失败不改原文件，也不新授权。历史结论保留为 legacy，不转换成新版回执。回退旧插件时还要处理项目格式，不能只回退 profile。
 
-- 先 `guide_brief`，不要凭记忆；`observedThrough` / `evidenceCheckedAt` 分开，保存时间不算事实覆盖。
-- `guide_next` 先资格过滤：目标关联、前置条件、可行动性、未知相关性；阻塞/暂缓/未来未知进 waiting，不硬推。
-- 冷启动：没有工作项先澄清/拆解，提出草案让用户整体确认。
-- `guide_prepare`：availability / permission / fit / authorization 分开；技能同意（once/standing）与任务授权分开；user 技能只给 `/name`。
-- `guide_update`：版本 + 三向合并；冲突保持 open；`needs-review`；`requested` / `loaded` / `failed` 分开。
-- 技能提供专业方法；用户语言、每轮 1–2 问、进度解释由指导层统一。
+原生 shell 只在 execute 授权后开放；工作区外的系统边界由宿主沙箱承担，插件不解析任意命令的全部副作用。快照有大小和链接限制。
 
-详见 `docs/GUIDE-FLOW.md`、`docs/GUIDE-PROJECT-TEMPLATE.md`、`docs/GUIDE-SKILLS.md`。
-
-## 安装与边界
-
-- 由 manager 六组件流程安装 **本包**；适配层随包加载，不再另装组件。
-- `guide` skill 仍是用户级外部技能；本包只保留源文件，不自动覆盖用户目录。改动后复制：
-  `guide-preset/skill/SKILL.md` → `%DSH_HOME%/skills/guide/SKILL.md`。
-- 已安装的 profile 需要重启（或重新挂载 preset）才会加载新的 `guide-engine` 行；已有会话不会热切换。
-- 不内置面板 UI；不读父会话后续轮次；不替代 skills manager；不重写技能方法。
-
-## 测试
-
-```powershell
-node --test --test-isolation=none guide-preset/test/adapter.test.mjs guide-preset/test/acceptance.test.mjs
-node scripts/sync-guide-engine.mjs --check
-```
-
-仓库 `npm test` 会自动运行适配层 + 冷启动/手动失败验收测试和 core 副本漂移检查。
+规范与使用见 [当前契约](../docs/GUIDE-STATE.md)、[流程](../docs/GUIDE-FLOW.md)、[限制](../docs/LIMITS.md)、[W5 体验验收](../docs/W5-EXPERIENCE-TEST.md)。本包中的 skill/SKILL.md 是外置 guide 技能的规范源，由冷安装助手备份后同步；统一 manager 发布仍属 R1 收尾。

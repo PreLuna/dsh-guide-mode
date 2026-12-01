@@ -48,7 +48,7 @@ export function computeFreshness(state, options = {}) {
   if (!isIsoTimestamp(threadCreatedAt)) {
     warnings.push('缺少当前会话创建时间：无法可靠判断简报是否落后，未知覆盖不能当作已核对')
   } else if (coverage === 'state-behind-thread') {
-    warnings.push('线程比项目文件新：先根据继承历史核对并更新项目简报，再推荐下一步')
+    warnings.push('线程比观察记录新：先核对影响当前判断的来源，说明覆盖限制；可以只读解释与提出暂定建议，写回观察需要既有写权限')
   } else if (coverage === 'thread-behind-state') {
     warnings.push('项目文件比线程新：文件里有本线程没看到的细节，推荐时要说明')
   }

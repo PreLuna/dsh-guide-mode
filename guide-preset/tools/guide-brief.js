@@ -1,122 +1,26 @@
-/** guide_brief: read / refresh / initialize `.guide/PROJECT.md`. */
-
+/** Read-only project views; setup and migration are human commands. */
 import { defineTool } from '../define-tool.js'
 import { validateState } from '../engine/index.js'
 import { rememberState } from '../state-block.js'
-
-function freshnessValue(value) {
-  return {
-    stale: value.stale === true,
-    staleReason: typeof value.staleReason === 'string' ? value.staleReason : null,
-    coverage: value.coverage,
-    warnings: Array.isArray(value.warnings) ? value.warnings.map(String) : [],
-  }
-}
-
-export function createBriefTool(deps) {
-  const { store, cache, config } = deps
-  return defineTool({
-    name: 'guide_brief',
-    description: [
-      '读取、刷新或初始化 .guide/PROJECT.md。指导会话每轮先调用一次：',
-      'read 读取现有简报并返回事实覆盖/证据状态；refresh 重读文件并重算证据 hash；',
-      'init 只在文件不存在时创建初始草案（目标/第一版范围/工作项由用户确认后再改）。',
-      '不要把文件保存时间当成掌握最新进展；看 observedThrough 和 evidenceCheckedAt。',
-    ].join(''),
-    parameters: {
-      action: { type: 'string', enum: ['read', 'refresh', 'init'], required: true, description: 'read / refresh / init。' },
-      goal: { type: 'string', description: 'init 时可选的一句话目标；省略则写待明确。' },
-      name: { type: 'string', description: 'init 时可选的项目名；省略取工作目录名。' },
-    },
-    output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          status: { type: 'string', required: true },
-          path: { type: 'string', required: true },
-          version: { type: 'integer' },
-          humanBrief: { type: 'string' },
-          freshness: { type: 'object', additionalProperties: true },
-          warnings: { type: 'array', items: { type: 'string' } },
-          message: { type: 'string' },
-        },
-      },
-      render: (_args, value) => {
-        if (value.status === 'error') {
-          return [{ type: 'text', text: value.message ?? '读取项目简报失败；把原始错误告诉用户，不要编造状态。' }]
-        }
-        if (value.status === 'missing') {
-          return [{ type: 'text', text: `${value.message ?? '没有项目简报。'} 先调用 guide_brief(init) 建草案，再让用户确认目标/范围/工作项。` }]
-        }
-        const fresh = value.freshness ?? {}
-        const note = fresh.stale
-          ? `证据可能过期：${fresh.staleReason ?? '需要 refresh'}`
-          : `覆盖：${fresh.coverage ?? 'unknown'}；证据检查：${value.freshness?.evidenceCheckedAt ?? '未检查'}`
-        return [{ type: 'text', text: `${value.status}（v${value.version ?? '?'}）\n${note}\n\n${value.humanBrief ?? ''}` }]
-      },
-    },
-    execute: async (args, exec) => {
-      const cwdPath = config.statePath
+import { projectOverview, renderOverview } from '../project-view.js'
+import { readReport, renderReadReport } from '../read-report.js'
+export function createBriefTool({ store, cache, config }) {
+  return defineTool({ name: 'guide_brief', description: '只读简报。优先 read：每次重读并计算文件证据及会话覆盖新鲜度；refresh 是相同操作的兼容别名。均不写文件、不更新保存的核查时间或观察覆盖、不运行测试。空索引不证明历史从未执行。overview 提供总览；无简报请用户 setup，旧 schema 需 migrate。',
+    parameters: { action: { type: 'string', enum: ['read', 'refresh'], required: true }, view: { type: 'string', enum: ['full', 'overview'], description: 'overview 只读展示当前、候选下一步、待决定及依据；默认 full。' } },
+    output: { schema: { type: 'object', additionalProperties: true, properties: { status: { type: 'string', required: true }, path: { type: 'string', required: true } } },
+      render: (_args, value) => [{ type: 'text', text: value.message ?? (value.overview ? renderOverview(value.overview) : `${value.status}（v${value.version}）\n${renderReadReport(value.readReport)}\n${value.freshness?.stale ? `依据待核实：${value.freshness.staleReason}` : ''}\n${value.humanBrief ?? ''}`) }] },
+    async execute(args, exec) {
       try {
-        if (args.action === 'init') {
-          const result = await store.create(exec, { goal: args.goal, name: args.name })
-          if (!result.created) {
-            const fresh = await store.freshness(result.record, exec)
-            rememberState(cache, exec, result.state)
-            return { status: 'exists', path: cwdPath, version: result.state.version, humanBrief: result.human, freshness: { ...freshnessValue(fresh), evidenceCheckedAt: result.state.basis.evidenceCheckedAt }, warnings: validateState(result.state).warnings }
-          }
-          rememberState(cache, exec, result.state)
-          return {
-            status: 'created',
-            path: cwdPath,
-            version: result.state.version,
-            humanBrief: result.human,
-            freshness: { stale: false, staleReason: null, coverage: 'current', warnings: [] },
-            warnings: validateState(result.state).warnings,
-          }
-        }
-        if (args.action === 'refresh') {
-          const result = await store.refresh(exec)
-          rememberState(cache, exec, result.state)
-          return {
-            status: 'refreshed',
-            path: cwdPath,
-            version: result.state.version,
-            humanBrief: store.humanPart(result.state),
-            freshness: { ...freshnessValue(result.freshness), evidenceCheckedAt: result.state.basis.evidenceCheckedAt },
-            warnings: validateState(result.state).warnings,
-          }
-        }
+        if (!['read', 'refresh'].includes(args.action) || args.view !== undefined && !['full', 'overview'].includes(args.view) || Object.keys(args).some(key => !['action', 'view'].includes(key))) throw new Error('GUIDE_SETUP_REQUIRED: 仅支持 read/refresh 与 full/overview；建档请用户 /guide-mode setup 项目目标')
         const record = await store.read(exec)
-        if (!record.exists) {
-          return {
-            status: 'missing',
-            path: cwdPath,
-            message: `没有找到 ${cwdPath}。`,
-            freshness: { stale: false, staleReason: null, coverage: 'unknown', warnings: [] },
-            warnings: [],
-          }
-        }
-        const fresh = await store.freshness(record, exec)
+        if (!record.exists) { cache.delete(exec.agent.session); return { status: 'missing', path: config.statePath, message: '没有项目简报。请用户 /guide-mode setup 项目目标。' } }
         rememberState(cache, exec, record.state)
-        return {
-          status: 'read',
-          path: cwdPath,
-          version: record.state.version,
-          humanBrief: record.human,
-          freshness: { ...freshnessValue(fresh), evidenceCheckedAt: record.state.basis.evidenceCheckedAt },
-          warnings: validateState(record.state).warnings,
-        }
-      } catch (error) {
-        return {
-          status: 'error',
-          path: cwdPath,
-          message: `${error.code ?? 'GUIDE_ERROR'}: ${error.message}`,
-          freshness: { stale: false, staleReason: null, coverage: 'unknown', warnings: [] },
-          warnings: [],
-        }
-      }
+        const fresh = await store.freshness(record, exec)
+        return { status: 'read', path: config.statePath, version: record.state.version, schema: record.state.schema,
+          migrationRequired: record.state.schema === 1, humanBrief: record.human, freshness: { ...fresh, evidenceCheckedAt: record.state.basis.evidenceCheckedAt },
+          ...(args.view === 'overview' ? { overview: projectOverview(record.state, fresh) } : {}),
+          readReport: readReport(record.state, fresh), warnings: validateState(record.state).warnings, persisted: false }
+      } catch (error) { cache.delete(exec.agent?.session); return { status: 'error', path: config.statePath, message: `${error.code ?? 'GUIDE_ERROR'}: ${error.message}` } }
     },
   })
 }

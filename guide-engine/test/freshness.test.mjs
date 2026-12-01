@@ -40,7 +40,7 @@ test('a newer thread means the state is behind the thread', () => {
   const result = computeFreshness(state, { threadCreatedAt: '2026-11-25T19:00:00+08:00' })
   assert.equal(result.coverage, 'state-behind-thread')
   assert.equal(result.stale, false)
-  assert.match(result.warnings[0], /线程比项目文件新/)
+  assert.match(result.warnings[0], /线程比观察记录新/)
 })
 
 test('a newer file means the thread lacks details', () => {

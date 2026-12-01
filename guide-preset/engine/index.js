@@ -23,6 +23,7 @@ export {
 export { applyUpdate, mergeStates } from './merge.js'
 export { rankCandidates, selectNext, reconcileNext } from './next.js'
 export { computeFreshness, markStale } from './freshness.js'
+export { CURRENT_SCHEMA, CHANGE_NAME, CRITERION_METHODS, criterionCheckKey, evaluateAcceptance, migrateProject, persistedProject } from './contract.js'
 export {
   AUTO_SKILLS,
   CONSENT_SKILLS,

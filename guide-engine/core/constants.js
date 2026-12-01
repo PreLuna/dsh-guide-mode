@@ -1,6 +1,6 @@
 /** Closed unions shared by the pure core and its callers. */
 
-export const STATE_SCHEMA = 1
+export const STATE_SCHEMA = 2
 
 export const WORK_ITEM_STATUSES = ['todo', 'doing', 'done', 'verified', 'blocked', 'deferred']
 export const VERIFICATION_STATUSES = ['none', 'pending', 'passed', 'failed', 'stale', 'needs-review']

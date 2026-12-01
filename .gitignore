@@ -14,3 +14,4 @@ dist/
 *.tgz
 .DS_Store
 Thumbs.db
+.guide/migrations/

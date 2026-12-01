@@ -2,6 +2,7 @@
 
 import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
+import { workspaceDigest } from './integrations.js'
 import {
   GuideStateError,
   applyUpdate,
@@ -11,6 +12,8 @@ import {
   parseDocument,
   reconcileNext,
   renderDocument,
+  migrateProject,
+  persistedProject,
 } from './engine/index.js'
 
 /** @param {object} exec tool execution snapshot. */
@@ -79,7 +82,16 @@ export function createStore(ctx, config) {
     const text = await ctx.fs.readText(target)
     const parsed = parseDocument(text)
     assertValidState(parsed.state)
-    const state = reconcileNext(parsed.state)
+    let state = parsed.state.schema === 2 ? parsed.state : reconcileNext(parsed.state)
+    if (state.schema === 2 && state.workItems.some(item => item.verification.status === 'passed' && item.verification.snapshot)) {
+      state = structuredClone(state)
+      let snapshot
+      try { snapshot = workspaceDigest(cwd) } catch { /* Unsupported snapshots cannot display current verification. */ }
+      for (const item of state.workItems) if (item.verification.status === 'passed' && item.verification.snapshot && snapshot !== item.verification.snapshot) {
+        item.verification = { ...item.verification, status: snapshot ? 'stale' : 'needs-review' }
+        if (item.status === 'verified') item.status = 'done'
+      }
+    }
     const human = state === parsed.state ? parsed.human : humanPart(state)
     return { exists: true, state, human, text, target, info, cwd }
   }
@@ -90,7 +102,15 @@ export function createStore(ctx, config) {
   }
 
   async function write(record, state, exec) {
-    const text = renderDocument(state)
+    if (record.exists && record.state.schema === 1) {
+      const hash = createHash('sha256').update(record.text).digest('hex').slice(0, 16)
+      const backup = await ctx.fs.resolve(`.guide/migrations/schema-1-v${record.state.version}-${hash}.md`, { cwd: record.cwd })
+      const present = await ctx.fs.stat(backup)
+      if (present) {
+        if (await ctx.fs.readText(backup) !== record.text) throw new Error('GUIDE_MIGRATION_BACKUP: 备份内容冲突，未迁移项目')
+      } else await ctx.fs.writeText(backup, record.text, { kind: 'createIfAbsent' }, exec?.signal, sandboxPolicyFor(exec))
+    }
+    const text = renderDocument(persistedProject(state))
     const expected = record.exists
       ? { kind: 'replaceIfVersion', version: record.info.version }
       : { kind: 'createIfAbsent' }
@@ -114,12 +134,13 @@ export function createStore(ctx, config) {
     const observed = updateInput.action === 'record_observation'
       ? { at: now, sessionId: sessionIdOf(exec), threadCreatedAt: sessionCreatedAtOf(exec) }
       : undefined
-    const mine = applyUpdate(record.state, {
+    const base = migrateProject(record.state)
+    const mine = applyUpdate(base, {
       action: updateInput.action,
       payload: updateInput.payload ?? {},
       userApproved: updateInput.userApproved === true,
     }, { now, writerId, observed })
-    const reconciled = reconcileNext(mine)
+    const reconciled = persistedProject(mine)
     try {
       await write(record, reconciled, exec)
       return { state: reconciled, merged: false, conflicts: reconciled.conflicts ?? [] }
@@ -127,7 +148,7 @@ export function createStore(ctx, config) {
       if (error?.code !== 'FS_STALE_VERSION') throw error
       const latest = await read(exec)
       if (!latest.exists) throw new GuideStateError('GUIDE_STATE_MISSING', 'project brief disappeared during update', 'statePath')
-      const merged = mergeStates(record.state, reconciled, latest.state, { now, writerId })
+      const merged = persistedProject(mergeStates(base, reconciled, migrateProject(latest.state), { now, writerId }))
       await write(latest, merged, exec)
       return { state: merged, merged: true, conflicts: merged.conflicts ?? [] }
     }
@@ -148,7 +169,7 @@ export function createStore(ctx, config) {
       ? input.goal.trim()
       : '待明确：先和用户确认目标与第一版范围'
     const state = {
-      schema: 1,
+      schema: 2,
       version: 1,
       updatedAt: now,
       updatedBy: writerId,
@@ -165,6 +186,8 @@ export function createStore(ctx, config) {
         why: '典型用户只有一个模糊想法，需要先形成可确认的草案',
         outcome: '用一句话说清目标、第一版范围和下一步',
         completionCriteria: '用户整体确认目标、范围和第一版工作项',
+        acceptanceCriteria: [{ id: 'C1', text: '用户整体确认目标、范围和第一版工作项', method: 'user', required: true }],
+        changeRefs: [], evidenceEpoch: 0, scopeRevision: 0,
         goalRelevance: 'current',
         status: 'todo',
         evidence: [],
@@ -215,6 +238,17 @@ export function createStore(ctx, config) {
     return { created: true, record: { ...record, exists: true }, state, human: humanPart(state) }
   }
 
+  async function ensureCurrent(exec) {
+    const record = await read(exec)
+    if (!record.exists || record.state.schema === 2) return record
+    const state = migrateProject(record.state)
+    state.version += 1
+    state.updatedAt = new Date().toISOString()
+    state.updatedBy = writerIdOf(exec)
+    await write(record, state, exec)
+    return read(exec)
+  }
+
   async function evidenceHashes(record) {
     const hashes = {}
     for (const item of record.state.workItems) {
@@ -237,41 +271,17 @@ export function createStore(ctx, config) {
   }
 
   async function freshness(record, exec) {
-    return computeFreshness(record.state, {
-      evidenceHashes: await evidenceHashes(record),
+    const hashes = await evidenceHashes(record)
+    const refs = new Set(record.state.workItems.flatMap(item => item.evidence)
+      .filter(entry => entry.kind === 'file' && typeof entry.ref === 'string' && typeof entry.hash === 'string').map(entry => entry.ref))
+    const checkedCount = [...refs].filter(ref => typeof hashes[ref] === 'string').length
+    return { ...computeFreshness(record.state, {
+      evidenceHashes: hashes,
       threadCreatedAt: sessionCreatedAtOf(exec),
       sessionId: sessionIdOf(exec),
-    })
+    }), computedAt: new Date().toISOString(),
+    fileEvidence: { indexedCount: refs.size, checkedCount, unavailableCount: refs.size - checkedCount } }
   }
 
-  async function refresh(exec) {
-    const record = await read(exec)
-    if (!record.exists) throw new GuideStateError('GUIDE_STATE_MISSING', `project brief not found: ${config.statePath}`, 'statePath')
-    const fresh = await freshness(record, exec)
-    const now = new Date().toISOString()
-    const next = structuredClone(record.state)
-    next.version += 1
-    next.updatedAt = now
-    next.updatedBy = writerIdOf(exec)
-    next.basis.stale = fresh.stale
-    next.basis.staleReason = fresh.staleReason
-    next.basis.evidenceCheckedAt = now
-    // refresh only re-reads this file and re-hashes file evidence: it does not read the
-    // parent session (D4). Advancing `observedThrough.at` here would let a thread that
-    // read nothing claim it knows the latest work (D16, GUIDE-PROJECT-TEMPLATE.md 4.1).
-    next.basis.coverage = fresh.coverage
-    try {
-      await write(record, next, exec)
-    } catch (error) {
-      if (error?.code !== 'FS_STALE_VERSION') throw error
-      const latest = await read(exec)
-      if (!latest.exists) throw new GuideStateError('GUIDE_STATE_MISSING', 'project brief disappeared during refresh', 'statePath')
-      const merged = mergeStates(record.state, next, latest.state, { now, writerId: writerIdOf(exec) })
-      await write(latest, merged, exec)
-      return { state: merged, freshness: fresh, merged: true }
-    }
-    return { state: next, freshness: fresh, merged: false }
-  }
-
-  return { read, write, update, create, freshness, refresh, humanPart }
+  return { read, write, update, create, ensureCurrent, freshness, humanPart }
 }

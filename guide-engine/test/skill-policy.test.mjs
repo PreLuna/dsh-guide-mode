@@ -90,6 +90,7 @@ test('task authorization does not replace skill consent', () => {
   })
   assert.equal(authorizedOnly.requiresConsent, true)
   assert.equal(authorizedOnly.canLoad, false)
+  assert.equal(authorizedOnly.canExecute, false)
 
   const consented = classifySkill(skill('grill-me', false, true), {
     fit: 'recommended',
@@ -99,6 +100,13 @@ test('task authorization does not replace skill consent', () => {
   assert.equal(consented.requiresConsent, false)
   assert.equal(consented.canLoad, true)
   assert.equal(consented.consentScope, 'standing')
+})
+
+test('selected BMAD is reusable while autonomous builds require a real user entry', () => {
+  assert.equal(classifySkill(skill('bmad-prd', true, true)).permission, 'auto')
+  assert.equal(classifySkill(skill('bmad-build-auto', true, true)).permission, 'user')
+  assert.equal(classifySkill(skill('bmad-future-autonomous-action', true, true)).permission, 'user')
+  assert.equal(classifySkill(skill('grill-me', true, true)).permission, 'consent')
 })
 
 test('high-impact policy wins over model-invocable frontmatter', () => {

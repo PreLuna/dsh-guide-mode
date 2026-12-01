@@ -1,6 +1,7 @@
 /** Per-request guidance state block. Uses a tool-updated cache because fs is async. */
 
 import { selectNext } from './engine/index.js'
+import { renderIndexScope } from './read-report.js'
 
 export const STATE_CONTEXT_NAME = 'guide:state'
 export const STATE_CONTEXT_ORDER = 130
@@ -13,11 +14,13 @@ function renderState(state, maxChars) {
   const result = selectNext(state)
   const lines = []
   lines.push('【指导模式】')
+  lines.push(`项目记录：v${state.version}；这是工具最近读取的缓存，后续工具的 currentState 更新时以新结果为准。`)
   lines.push(`目标：${state.project.goal}`)
   const focus = state.workItems.find((item) => item.id === state.currentFocus)
   lines.push(`当前：${focus ? `${focus.id} ${focus.title}（${focus.status}）` : '未设置'}`)
+  if (focus) lines.push(`验收：${focus.verification.status}；证据代次 ${focus.evidenceEpoch ?? 0}。测试通过不自动等于工作项已验收。`)
   if (result.next) {
-    lines.push(`建议下一步：${result.next.action}（工作项 ${result.next.workItemId}）`)
+    lines.push(`${state.basis.stale || state.basis.coverage !== 'current' ? '待核对候选' : '建议下一步'}：${result.next.action}（工作项 ${result.next.workItemId}）`)
     if (result.next.decision?.needed) lines.push(`需要用户决定：${result.next.decision.question}`)
   } else if (result.needsSetup) {
     lines.push('建议下一步：先澄清目标/范围，形成工作项草案')
@@ -30,11 +33,10 @@ function renderState(state, maxChars) {
   }
   if (result.waiting.length > 0) lines.push(`等待：${result.waiting.map((entry) => `${entry.id} ${entry.reason}`).join('；')}`)
   if (result.skipped.length > 0) lines.push(`跳过：${result.skipped.map((entry) => `${entry.id} ${entry.reason}`).join('；')}`)
-  lines.push(`依据：事实覆盖 ${state.basis.observedThrough.at}；证据检查 ${state.basis.evidenceCheckedAt ?? '未检查'}；覆盖 ${state.basis.coverage}${state.basis.stale ? `；过期：${state.basis.staleReason}` : ''}`)
+  lines.push(`保存的依据：事实覆盖 ${state.basis.observedThrough.at}；证据检查时间 ${state.basis.evidenceCheckedAt ?? '未登记'}；覆盖 ${state.basis.coverage}${state.basis.stale ? `；待核实：${state.basis.staleReason}` : ''}`)
+  if (focus) lines.push(renderIndexScope(focus.evidence.length, focus.id))
   if (state.conflicts.length > 0) lines.push(`待核实：${state.conflicts.filter((item) => item.status !== 'resolved').length} 条冲突未关闭`)
-  lines.push('简报是待核对的记录；结合当前用户要求、继承结论、相关代码和证据判断，发现差异先修正记录。')
-  lines.push('流程：对齐事实 → 人话说明 → 一个下一步 → 技能/输入 → 执行/交接 → 检查 → 更新；不要凭记忆。')
-  lines.push('规则：guide_next 不扩大范围；没有可行动事项时明确完成/等待/暂缓，不自动造任务；done ≠ verified；文件没变 ≠ 已验证。')
+  lines.push('缓存不代表已核对最新文件或完整历史；按问题只读核对必要来源即可解释，写回另需已有权限。')
   return clip(lines.join('\n'), maxChars)
 }
 
@@ -53,18 +55,21 @@ export function rememberState(cache, exec, state) {
  * @param {{config: object, cache: WeakMap}} deps
  */
 export function registerStateBlock(ctx, deps) {
-  const { config, cache } = deps
+  const { config, cache, runtime } = deps
   return ctx.effect(() => ctx.systemPrompt.context({
     name: STATE_CONTEXT_NAME,
     order: STATE_CONTEXT_ORDER,
     text: (assemble) => {
       const session = assemble?.agent?.session
       if (session === null || session === undefined) return ''
+      const run = runtime.stateFor(session)
       const state = cache.get(session)
+      const blocked = state ? runtime.blockedReason?.({ agent: assemble.agent }, state) : run.grant ? 'authorization-unchecked' : 'authorization-required'
+      const authority = `【执行边界】模式 ${run.mode}；阶段 ${run.phase}；授权工作项 ${run.grant?.workItemId ?? '无'}；${blocked ? `限制 ${blocked}；` : ''}${run.paused ? `已暂停：${run.reason.slice(0, 300)}；` : ''}本轮真人授权失败预算 ${run.failures[run.grant?.workItemId ?? run.lastCheck?.workItemId] ?? 0}/${config.failureThreshold}；仅真人 plan/execute 重新授权归零，模型不能授权或清零。${run.lastCheck?.cleanupConfirmed === false ? '进程清理未确认，先检查残留进程并重启宿主，在新会话继续。' : run.paused && run.lastCheck?.cleanupConfirmed === true ? '进程清理已确认，可在本会话由真人重新授权恢复。' : ''}\n`
       if (state === undefined) {
-        return '【指导模式】尚未读取项目简报。先调用 guide_brief（read 或 init），再给下一步；不要凭记忆推荐。'
+        return authority + '【指导模式】先 guide_brief(read)。没有简报时可继续讨论；建档由用户 /guide-mode setup 项目目标 完成。讨论模式不写文件。'
       }
-      return renderState(state, config.maxStateBlockChars)
+      return authority + renderState(state, Math.max(300, config.maxStateBlockChars - authority.length))
     },
   }), 'guide.systemPrompt.context()')
 }

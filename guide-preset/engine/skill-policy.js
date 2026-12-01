@@ -12,6 +12,17 @@ export const AUTO_SKILLS = Object.freeze([
   'research',
   'tdd',
   'verification-before-completion',
+  'openspec-explore',
+  'openspec-propose',
+  'openspec-update-change',
+  'bmad-product-brief',
+  'bmad-prd',
+  'bmad-architecture',
+  'bmad-create-epics-and-stories',
+  'bmad-correct-course',
+  'bmad-code-review',
+  'bmad-qa-generate-e2e-tests',
+  'bmad-project-context',
 ])
 
 /** Interactive/manual but low impact; ask the user, then load with consent. */
@@ -35,6 +46,12 @@ export const USER_SKILLS = Object.freeze([
   'implement-spec',
   'improve-codebase-architecture',
   'grill-with-docs',
+  'openspec-apply-change',
+  'openspec-sync-specs',
+  'openspec-archive-change',
+  'bmad-build',
+  'bmad-build-auto',
+  'bmad-agent-dev',
 ])
 
 /** Names still under review; fall back to the invocation policy. */
@@ -53,13 +70,14 @@ function scopesOf(summary) {
 }
 
 function permissionOf(name, model, user) {
+  if (/^(bmad-|gds-)/.test(name) && !AUTO_SKILLS.includes(name) && !USER_SKILLS.includes(name)) return user ? 'user' : 'unavailable'
   if (USER_SKILLS.includes(name)) {
     // The guide policy wins for high-impact skills: user start, even if the
     // skill itself also allows model invocation. If the skill is not
     // user-invocable, only then fall back to model invocation with review.
     return user ? 'user' : model ? 'auto' : 'unavailable'
   }
-  if (CONSENT_SKILLS.includes(name)) return user ? (model ? 'auto' : 'consent') : (model ? 'auto' : 'unavailable')
+  if (CONSENT_SKILLS.includes(name)) return model || user ? 'consent' : 'unavailable'
   if (AUTO_SKILLS.includes(name)) return model ? 'auto' : (user ? 'user' : 'unavailable')
   if (PENDING_SKILLS.includes(name)) return model ? 'auto' : (user ? 'user' : 'unavailable')
   return model ? 'auto' : (user ? 'user' : 'unavailable')
@@ -144,7 +162,7 @@ export function classifySkill(summary, options = {}) {
   const canLoad = fit !== 'poor' && (permission === 'auto'
     || (permission === 'consent' && skillConsent !== 'none'))
   const requiresTaskAuthorization = sideEffect && !coversTask
-  const canExecute = coversTask && fit !== 'poor' && (!requiresUserStart || userStarted)
+  const canExecute = coversTask && fit !== 'poor' && !requiresConsent && permission !== 'unavailable' && (!requiresUserStart || userStarted)
   if (permission === 'user') reasons.push('技能需要用户启动（准备 /name）')
   if (policyConflict) reasons.push('高影响策略优先：技能自身仅允许模型调用，无法降级为用户启动')
   if (requiresConsent) reasons.push('技能级同意未给出；任务授权不能替代这个选择')

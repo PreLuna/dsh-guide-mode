@@ -1,15 +1,24 @@
 {
   "name": "@local/dsh-guide-preset",
-  "version": "1.2.1",
+  "version": "1.4.7",
   "private": true,
   "type": "module",
   "description": "Guidance mode preset: project-companion persona plus a preset-scoped .guide/PROJECT.md adapter.",
   "exports": {
-    ".": "./index.js",
+    ".": "./feedback-host.js",
+    "./engine": "./index.js",
+    "./client": "./client.js",
     "./package.json": "./package.json"
   },
-  "main": "./index.js",
+  "main": "./feedback-host.js",
+  "dependencies": {
+    "@fission-ai/openspec": "2.2.0"
+  },
   "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": ["@deepseek-ai/dsh-client-ui-chat"]
+    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
@@ -18,6 +27,8 @@
   "dshGuide": {
     "component": "preset",
     "contract": 1,
+    "modelToolContract": 2,
+    "projectSchema": 2,
     "externalSkills": [
       "guide"
     ],
@@ -25,10 +36,21 @@
   },
   "files": [
     "index.js",
+    "feedback-host.js",
+    "client.js",
     "config.js",
     "store.js",
     "state-block.js",
+    "status-report.js",
+    "project-view.js",
+    "read-report.js",
     "define-tool.js",
+    "runtime.js",
+    "guard.js",
+    "commands.js",
+    "integrations.js",
+    "receipts.js",
+    "skills/openspec/",
     "tools/*.js",
     "engine/*.js",
     "skill/SKILL.md",

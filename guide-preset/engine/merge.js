@@ -68,6 +68,57 @@ export function applyUpdate(state, update, options) {
   const next = clone(state)
   const payload = update.payload ?? {}
   switch (update.action) {
+    case 'revise_work_item': {
+      const item = workItemOf(next, payload.id)
+      for (const field of ['title', 'why', 'completionCriteria', 'outcome']) {
+        if (payload[field] !== undefined) {
+          if (typeof payload[field] !== 'string' || payload[field].trim() === '') throw new GuideStateError('GUIDE_WORK_ITEM_INVALID', `${field} must be a non-empty string`)
+          item[field] = payload[field]
+        }
+      }
+      if (payload.acceptanceCriteria !== undefined) item.acceptanceCriteria = clone(payload.acceptanceCriteria)
+      if (payload.preconditions !== undefined) item.preconditions = clone(payload.preconditions)
+      if (payload.goalRelevance !== undefined) item.goalRelevance = payload.goalRelevance
+      item.scopeRevision = (item.scopeRevision ?? 0) + 1
+      item.verification = { status: 'needs-review' }
+      if (['done', 'verified'].includes(item.status)) item.status = 'doing'
+      touch(item, now, writerId)
+      break
+    }
+    case 'bind_change': {
+      const item = workItemOf(next, payload.id)
+      item.changeRefs = [...new Set([...(item.changeRefs ?? []), payload.change])]
+      touch(item, now, writerId)
+      break
+    }
+    case 'record_check': {
+      const item = workItemOf(next, payload.id)
+      const outcomes = ['passed', 'failed', 'timed-out', 'cancelled', 'execution-error', 'incomplete']
+      if (payload.outcome !== undefined && (!outcomes.includes(payload.outcome) || payload.ok !== (payload.outcome === 'passed'))) {
+        throw new GuideStateError('GUIDE_CHECK_OUTCOME', 'check outcome must agree with ok')
+      }
+      if (payload.ok === false) {
+        item.evidenceEpoch = (item.evidenceEpoch ?? 0) + 1
+        const incomplete = payload.outcome !== undefined && payload.outcome !== 'failed'
+        item.verification = { status: incomplete ? 'needs-review' : 'failed', checkedAt: now,
+          method: incomplete ? `plugin check ${payload.outcome}` : 'plugin test check' }
+        if (!['blocked', 'deferred'].includes(item.status)) item.status = 'doing'
+      }
+      if (payload.evidence) item.evidence.push(normaliseEvidence(payload.evidence, now))
+      next.basis.evidenceCheckedAt = now
+      touch(item, now, writerId)
+      break
+    }
+    case 'set_project': {
+      for (const field of ['goal', 'name', 'nonGoals', 'constraints']) if (payload[field] !== undefined) next.project[field] = clone(payload[field])
+      for (const item of next.workItems) {
+        item.scopeRevision = (item.scopeRevision ?? 0) + 1
+        item.verification = { status: 'needs-review' }
+        if (['done', 'verified'].includes(item.status)) item.status = 'doing'
+        touch(item, now, writerId)
+      }
+      break
+    }
     case 'set_status': {
       if (!WORK_ITEM_STATUSES.includes(payload.status)) {
         throw new GuideStateError('GUIDE_INVALID_TRANSITION', `unknown status ${payload.status}`)
@@ -114,6 +165,9 @@ export function applyUpdate(state, update, options) {
         status: payload.result,
         checkedAt: now,
         ...payload.method === undefined ? {} : { method: String(payload.method) },
+        ...payload.sourceRef === undefined ? {} : { sourceRef: clone(payload.sourceRef) },
+        ...payload.criteria === undefined ? {} : { criteria: clone(payload.criteria) },
+        ...payload.snapshot === undefined ? {} : { snapshot: payload.snapshot },
       }
       item.status = payload.result === 'passed' ? 'verified' : 'doing'
       touch(item, now, writerId)
@@ -262,6 +316,8 @@ export function applyUpdate(state, update, options) {
         status: 'todo',
         ...payload.parentWorkItemId === undefined ? {} : { parentWorkItemId: payload.parentWorkItemId },
         ...payload.completionCriteria === undefined ? {} : { completionCriteria: payload.completionCriteria },
+        ...payload.acceptanceCriteria === undefined ? {} : { acceptanceCriteria: clone(payload.acceptanceCriteria) },
+        ...next.schema !== 2 ? {} : { acceptanceCriteria: clone(payload.acceptanceCriteria ?? []), changeRefs: [], evidenceEpoch: 0, scopeRevision: 0 },
         ...payload.outcome === undefined ? {} : { outcome: payload.outcome },
         ...payload.goalRelevance === undefined ? {} : { goalRelevance: payload.goalRelevance },
         ...payload.preconditions === undefined ? {} : { preconditions: payload.preconditions },
@@ -467,5 +523,13 @@ export function mergeStates(base, mine, theirs, options) {
     updatedBy: writerId,
   }
   flagUncertainty(merged, base, conflicts, now, writerId)
+  for (const item of merged.workItems) {
+    const epoch = Math.max(...[base, mine, theirs].map(state => state.workItems.find(entry => entry.id === item.id)?.evidenceEpoch ?? 0))
+    if ((item.evidenceEpoch ?? 0) < epoch && item.verification.status === 'passed') markNeedsReview(item, '并发核查失败：成功回执需重新核实', now, writerId)
+    if (item.evidenceEpoch !== undefined || epoch > 0) item.evidenceEpoch = epoch
+    if (item.scopeRevision !== undefined) item.scopeRevision = Math.max(...[base, mine, theirs].map(state => state.workItems.find(entry => entry.id === item.id)?.scopeRevision ?? 0))
+    const before = base.workItems.find(entry => entry.id === item.id)
+    if (before && JSON.stringify(before.acceptanceCriteria) !== JSON.stringify(item.acceptanceCriteria) && ['done', 'verified'].includes(item.status)) markNeedsReview(item, '验收条目变化：原验证需复核', now, writerId)
+  }
   return assertValidState(merged)
 }

@@ -25,6 +25,7 @@ import {
   WRITER_KINDS,
 } from './constants.js'
 import { GuideStateError } from './errors.js'
+import { validateContractItem } from './contract.js'
 
 const BLOCK_START = '<!-- guide-state'
 const BLOCK_END = '-->'
@@ -102,6 +103,7 @@ function validateWorkItem(errors, item, path, ids) {
   }
   requiredString(errors, item.title, `${path}.title`, 'GUIDE_WORK_ITEM_INVALID')
   requiredString(errors, item.why, `${path}.why`, 'GUIDE_WORK_ITEM_INVALID')
+  validateContractItem(item, path, errors)
   enumValue(errors, item.status, WORK_ITEM_STATUSES, `${path}.status`)
   if (!Array.isArray(item.evidence)) {
     error(errors, `${path}.evidence`, 'must be an array')
@@ -329,7 +331,7 @@ export function validateState(state) {
   if (!isObject(state)) {
     return { ok: false, errors: [{ path: '', message: 'state must be an object', code: 'GUIDE_STATE_INVALID' }], warnings }
   }
-  if (state.schema !== STATE_SCHEMA) error(errors, 'schema', `must be ${STATE_SCHEMA}`)
+  if (![1, STATE_SCHEMA].includes(state.schema)) error(errors, 'schema', 'must be 1 (legacy) or 2')
   if (!Number.isInteger(state.version) || state.version < 1) error(errors, 'version', 'must be a positive integer')
   if (!isIsoTimestamp(state.updatedAt)) error(errors, 'updatedAt', 'must be an ISO-8601 timestamp')
   requiredString(errors, state.updatedBy, 'updatedBy')
@@ -347,7 +349,10 @@ export function validateState(state) {
   if (!Array.isArray(state.workItems)) {
     error(errors, 'workItems', 'must be an array')
   } else {
-    state.workItems.forEach((item, index) => validateWorkItem(errors, item, `workItems[${index}]`, workItemIds))
+    state.workItems.forEach((item, index) => {
+      validateWorkItem(errors, item, `workItems[${index}]`, workItemIds)
+      if (state.schema === 2 && item?.authorization !== undefined) error(errors, `workItems[${index}].authorization`, 'v2 authority belongs to the host session')
+    })
     for (const item of state.workItems) {
       if (typeof item?.parentWorkItemId === 'string' && !workItemIds.has(item.parentWorkItemId)) {
         error(errors, `workItems.parentWorkItemId`, `unknown parent work item ${item.parentWorkItemId}`, 'GUIDE_WORK_ITEM_NOT_FOUND')
@@ -460,6 +465,9 @@ function formatWorkItem(item) {
   lines.push(`  - 为什么：${item.why}`)
   if (item.outcome) lines.push(`  - 做完能解决：${item.outcome}`)
   if (item.completionCriteria) lines.push(`  - 完成标准：${item.completionCriteria}`)
+  if (item.acceptanceCriteria?.length) for (const criterion of item.acceptanceCriteria) lines.push(`  - ${criterion.id}：${criterion.text}（${criterion.method}${criterion.required === false ? '，可选' : '，必需'}）`)
+  if (item.changeRefs?.length) lines.push(`  - 变更：${item.changeRefs.join('、')}`)
+  if (item.verification?.legacy) lines.push('  - 此项验收沿用历史记录；未被转换为新版证据或授权。')
   if (item.parentWorkItemId) lines.push(`  - 父工作项：${item.parentWorkItemId}`)
   if (item.goalRelevance && item.goalRelevance !== 'current') {
     lines.push(`  - 目标关联：${GOAL_RELEVANCE_LABELS[item.goalRelevance]}`)
@@ -480,7 +488,8 @@ function formatWorkItem(item) {
   return lines
 }
 
-function formatNext(next) {
+function formatNext(next, schema) {
+  if (next === null && schema === 2) return '- 下一步由 guide_next 根据当前记录计算，本文件不保存推荐。这里为空不代表项目完成；仍需核对进行中、阻塞和暂缓事项。'
   if (next === null) return '- **N1** 暂无下一步：没有登记为当前行动的工作；按 guide_next 的完成/等待/暂缓分类说明，不要把旧动作当作仍有效。'
   const decision = next.decision.needed
     ? `需要你决定：${next.decision.question}`
@@ -552,7 +561,7 @@ export function renderDocument(state) {
       lines.push(`- [${conflict.status ?? 'open'}] ${conflict.field}${targets}：${conflict.note ?? '需要核对'}`)
     }
   }
-  lines.push('', '## 下一步', '', formatNext(state.next), '', '## 依据', '')
+  lines.push('', '## 下一步', '', formatNext(state.next, state.schema), '', '## 依据', '')
   lines.push(...formatBasis(state.basis, state.updatedAt))
   lines.push('', BLOCK_START, JSON.stringify(state, null, 2), BLOCK_END, '')
   return lines.join('\n')
