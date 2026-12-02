@@ -170,6 +170,39 @@ export function createModelProjection({ identity, hideGuidance = true, blockCont
     }
   }
 
+  /**
+   * Definitions of one model-facing tool as the live Agents see it.
+   *
+   * 0.2.2 registers tools per Agent scope (agent presets), so the global
+   * `tools.get(name)` returns nothing and the projection used to stay `idle`
+   * while the model kept seeing guidance rows. Read every live Agent's view
+   * and dedupe by definition object; the wrapper is agent-agnostic because it
+   * reads `exec.agent` at call time.
+   */
+  function definitionsFor(name) {
+    const found = []
+    const seen = new Set()
+    let agents = []
+    if (typeof agentsRef?.list === 'function') {
+      try { agents = [...agentsRef.list()] } catch { agents = [] }
+    }
+    if (typeof toolsRef?.view === 'function') {
+      for (const agent of agents) {
+        let definition
+        try { definition = toolsRef.view(agent)?.visible?.get?.(name) } catch { definition = undefined }
+        if (definition === undefined || seen.has(definition)) continue
+        seen.add(definition)
+        found.push(definition)
+      }
+    }
+    if (found.length === 0) {
+      // Older hosts and bare test contexts register tools globally.
+      const definition = definitionOf(name)
+      if (definition !== undefined && !seen.has(definition)) found.push(definition)
+    }
+    return found
+  }
+
   function isKnownGuideTarget(caller, target) {
     let root
     try {
@@ -262,15 +295,10 @@ export function createModelProjection({ identity, hideGuidance = true, blockCont
     records = new Map()
   }
 
-  function decorate(name) {
-    const definition = definitionOf(name)
+  function decorate(name, definition) {
     if (definition === undefined) return false
-    const existing = records.get(name)
-    if (existing?.definition === definition && definition.execute === existing.wrapper) return true
-    if (existing !== undefined) {
-      restoreRecord(existing)
-      records.delete(name)
-    }
+    const existing = records.get(definition)
+    if (existing !== undefined && existing.name === name && definition.execute === existing.wrapper) return true
     if (!isWritableExecute(definition)) return false
     const record = { name, definition, original: definition.execute, wrapper: null, active: true }
     record.wrapper = name === 'list_agents' ? makeListWrapper(record) : makeControlWrapper(record)
@@ -280,7 +308,7 @@ export function createModelProjection({ identity, hideGuidance = true, blockCont
       return false
     }
     if (definition.execute !== record.wrapper) return false
-    records.set(name, record)
+    records.set(definition, record)
     return true
   }
 
@@ -297,14 +325,21 @@ export function createModelProjection({ identity, hideGuidance = true, blockCont
         continue
       }
       wanted += 1
-      const exposed = definitionOf(name) !== undefined
+      // 0.2.2 registers tools per Agent scope; a tool can have several
+      // definition objects (one per live Agent). Wrap every one we can see.
+      const definitions = definitionsFor(name)
+      const exposed = definitions.length > 0
       if (exposed) present += 1
-      const ok = decorate(name)
-      if (ok) wrapped += 1
+      let decorated = 0
+      for (const definition of definitions) if (decorate(name, definition)) decorated += 1
+      const fully = exposed && decorated === definitions.length
+      if (fully) wrapped += 1
       next[name] = {
         enabled: true,
-        wrapped: ok,
-        reason: ok ? null : exposed ? 'unsupported-shape' : 'not-exposed',
+        wrapped: fully,
+        exposed: definitions.length,
+        decorated,
+        reason: fully ? null : exposed ? 'unsupported-shape' : 'not-exposed',
       }
     }
     state = { ...state, tools: next }
@@ -404,6 +439,9 @@ export function createModelProjection({ identity, hideGuidance = true, blockCont
     try {
       if (controlEnabled) guardDisposer = tools.guard(controlGuard)
       listeners.push(ctx.on('tools/change', () => scheduleScan()))
+      // A new Agent receives its own scoped tool definitions; rescan so its
+      // very first model step already sees the wrapper.
+      listeners.push(ctx.on('agent/created', () => scheduleScan()))
       scan()
     } catch (error) {
       fail('startup-failed')

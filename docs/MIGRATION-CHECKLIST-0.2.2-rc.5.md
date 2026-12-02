@@ -50,6 +50,7 @@
 - [x] 3.2 删除 `model-projection.js` 里对 `send_message`/`interrupt_agent` 的 `execute` 包装与 `tools.register` 观察者；保留 `list_agents` 的过滤（见 3.3）。→ 观察者已删；按上一条的决定保留一层薄包装。
 - [x] 3.3 `list_agents` 过滤改为薄包装：从 `subagents.listDescendants(root.id)` 取行 → 用 `namesOf`/`resolveName` 判定指导 → 过滤后再交给原定义；不再依赖 `/list-agents` 子路径与模块身份。
   → 2026-12-02 深夜（隔离真实 Host 实测）：**实现本身在 0.2.2 上不生效**——0.2.2 的工具按 Agent scope 注册，`tools.get(name)` 不传 scope 只查全局视图，实测全局 `undefined`、`tools.view(agent)` 里才有 `list_agents`/`send_message`，所以投影停在 `idle / no-target-tools`，模型的 `list_agents` 仍列出指导、`send_message` 指向指导也成功。修复方向：`agents.list()` + `tools.view(agent)` 逐 Agent 包装定义，并在 `agent/created`/`tools/change` 重扫。修好前不要把 O6 当作生效。
+  → 2026-12-02 23:5x：按上述方向改完（同一函数对象只包一次，`interrupt_agent` 不在默认 preset 时标 `exposed: 0`）。隔离真实 Host 复测：`modelProjection.mode = active`，`list_agents` 只剩 `lead`，`send_message`/`interrupt_agent` 指向指导都返回 `Guidance conversations are not task subagents; use the guidance panel to open or stop them.`。任务页仍会显示指导会话，这是 0.2.2 catalog 的行为（设计 §4.2 已接受），不是 O6 回归。
 - [ ] 3.4 验证：
   - [x] `npm test`（工具面单测）；
   - [ ] 隔离 profile 冒烟：让模型调 `send_message` 指向指导 → 被拒且原因可见；调 `list_agents` → 无指导行。（待 6.3）
