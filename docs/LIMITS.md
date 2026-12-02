@@ -1,10 +1,13 @@
 # 当前限制与兼容
 
 > 2026-12-01 · 保持本机 1.4.7 / guide 5.5，当前仅整理文档与统一研究。本文列能力与验证边界，问题状态集中见 [历轮汇总](ISSUE-REVIEW.md)，原轮次证据见 [测试记录](INTEGRATION-TEST.md)。隔离未默认启用，新 preset 未公开发布。
+> 2026-12-02 · 宿主基线改为 DSH 0.2.2-rc.5（路线 B）。下面“已有边界”第一条已按新基线更新；0.2.2 上的 GUI 与模型验收仍未跑完，见 [迁移清单](MIGRATION-CHECKLIST-0.2.2-rc.5.md) 6.3。
 
 ## 已有边界
 
-- 当前 SDK 基线为 DSH 0.2.1-rc.3、Cordis 4.0.5；其他宿主版本不自动视为已验证组合。
+- 支持的宿主范围是 DSH `>=0.2.2-rc.5 <0.3.0`、Cordis `>=4.1.0 <5.0.0`；0.3 及以后需重新验证。`better-sidebar` 不再是主面板必需：面板用自己的 `sidebarRightTabs` 页签；sidebar 组件只做只读探测并保持 `unsupported`，不影响面板。
+- 0.2.2 的启动探测只证明公共 API 的形状（`subagents.startActivation/listDescendants/namesOf/resolveName/waitForTreeWork`、`tools.guard` 等），不证明语义。任一项缺失时会进入 `unsupported` 并带 reason（如 `tools-guard-unavailable`、`missing-host-contract`），不会静默当成可用。
+- `tools.guard` 在 0.2.2 是同步调用，而 `subagents.resolveName` 是异步的：守卫只能拦“已知道是指导”的目标，精确解析由一层 execute 包装完成。并发改名或旧名字可能短暂穿透守卫，最终仍会被包装拒绝。
 - 模型接口契约 2，项目 schema 2；兼容读取 schema 1，写入前迁移并备份。旧模型参数已移除，不能依赖旧工具描述继续调用。
 - 当前权限只来自宿主人类命令。项目文件、观察记录、技能同意、完成标记都不能签发权限。
 - 指导默认讨论不落盘；读、刷新和推荐工具均只读。观察来源仍需要模型如实记录，不是系统证明模型理解全部历史。

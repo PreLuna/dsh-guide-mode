@@ -9,13 +9,13 @@
 | 项目 | 要求 |
 |---|---|
 | 操作系统 | Windows（真实 UI 与 Host 生命周期验收环境） |
-| DSH | `0.2.1-rc.3`（build `be72761ee1a6736ebcdf4f3739363b083ae53c98`） |
-| Cordis | `4.0.5` |
-| better-sidebar | 官方 `0.28.2`（sidebar 组件必需） |
+| DSH | `>=0.2.2-rc.5 <0.3.0`（本轮验证 `0.2.2-rc.5`） |
+| Cordis | `>=4.1.0 <5.0.0`（宿主自带 `4.1.0`） |
+| better-sidebar | 可选：面板不再依赖它，装/不装都能打开（本机观测 `0.33.0`） |
 | 网络 | 可访问 GitHub Releases；公开源不需要 token |
 | 权限 | 当前用户可写 DSH profile 与安装目录 |
 
-未知 DSH/Cordis/better-sidebar 版本可能进入只读、`unsupported` 或降级状态；插件不会声称未验证版本可用。
+未知 DSH/Cordis 版本可能进入只读、`unsupported` 或降级状态；插件不会声称未验证版本可用。`better-sidebar` 缺失或升级不再影响主面板，只影响可选的侧栏分区。
 
 ## 2. 首次安装
 
@@ -65,6 +65,28 @@ manager 可以单独运行，不要求六个组件已安装。
 5. 核对 `verified-running` 和新版本。
 
 升级只接受发布清单中兼容的组合；不会自动跨越未声明的版本或数据 schema。
+
+### 3.1 从 DSH 0.2.1-rc.3 升到 0.2.2-rc.5
+
+0.2.2 换了私有扩展点（见 [迁移设计](MIGRATION-0.2.2-rc.5.md)），旧的 1.2.1 包会被兼容门判为不兼容。升级时**七个插件包一起换**，不要新旧混装：
+
+1. 备份 profile 四文件（`package.json`、`pnpm-lock.yaml`、`cordis.yml`、`cordis.patch.yml`）和 `.guide-manager/`，然后退出 DSH；不要在运行中热装。
+2. 用同一份快照里的 7 个 tgz 一次装上（官方 pnpm，不自动装 peer）：
+
+   ```powershell
+   dsh plugin --profile <profile> add <7 个 tgz 的绝对路径> --save-exact --config.auto-install-peers=false
+   ```
+
+   路径含中文时先把 tgz 放到纯 ASCII 目录：`dsh.cmd` 经 cmd.exe 转发参数，会把 `file:` 路径写成乱码。
+3. 兼容门必须为空：`dsh plugin --profile <profile> ls 2>&1 | Select-String incompatible`。为空说明 `engines.dsh` 已生效；有输出说明还装着旧包。
+4. 启动 DSH 后核对（面板「指导」页或宿主状态）：
+   - 侧栏出现 `guide-panel` 页签，能打开、能建指导会话、能发消息；
+   - `panelCompat.mode` 为 `ready`，`modelProjection.mode` 为 `active`，`goalAdapter.mode` 为 `own`/`ready`，`settlementShield.mode` 为 `active`；
+   - `guide-sidebar-adapter` 为 `unsupported` 属预期（可选分区未接管），不影响主面板。
+5. 任一为 `unsupported` 时先看 `reason`：`missing-host-contract` / `tools-guard-unavailable` / `subagents-unavailable` 通常意味着装的是旧包或宿主不是 0.2.2，不要用 `allow-version` 掩盖。
+6. 回滚：退出 DSH，恢复上面备份的四文件和 `.guide-manager/`，再装回旧 tgz。
+
+注意：本轮私有快照沿用原版本号（preset `1.4.7`、其余 `1.2.1`、manager `1.4.2`），也就是同一版本号换了字节。正式发布前必须升版本号——manager 的发布/升级会拒绝同版本替换。
 
 ## 4. 恢复旧版本
 

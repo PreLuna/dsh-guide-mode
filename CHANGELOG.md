@@ -2,6 +2,17 @@
 
 > 2026-12-01 documentation consolidation: freeze runtime changes, installation and additional unchanged-model trials while reviewing historical issues. Current ownership and calibrated conclusions live in docs/ISSUE-REVIEW.md. This is not a new package release; historical entries describe their own build/install stages.
 
+## DSH 0.2.2-rc.5 route B — 2026-12-02 (unpublished; local checks and isolated install pass, GUI acceptance pending)
+
+- Stop pinning one host build: every installable package now declares `engines.dsh: ">=0.2.2-rc.5 <0.3.0"` and wide `@deepseek-ai/dsh-*` peer ranges (Cordis `>=4.1.0 <5.0.0`). The compatibility gate reads only `engines.dsh`, so a patch release no longer disqualifies a package by itself.
+- Retire runtime source-byte hashing in guide-admission, guide-shield, guide-panel, guide-goal-adapter and guide-sidebar-adapter. Each package probes the public API it needs once at startup and degrades to `unsupported` with a named reason instead of an opaque source mismatch.
+- Rebuild the model-facing projection on `tools.guard`, `tools.get(name)` and `subagents.listDescendants/namesOf/resolveName`. `list_agents` rows are filtered from public catalog data, and `send_message`/`interrupt_agent` refuse a known guidance target with a model-visible reason; the removed `@deepseek-ai/dsh-tool-subagent-control/list-agents` subpath is no longer imported. A thin async execute wrapper remains because the guard is synchronous.
+- Bind admission to `subagents.startActivation` with `reserve=2`/`maxGuides=4` and `ACTIVATION_LIMIT_REACHED`, the goal facade to `subagents.waitForTreeWork`, and keep the settlement shield's `followup/steer/inject` wrappers plus a startup probe. No private manager fields (`materialize`, `resident`, `rootPools`, `waitForChildren`) remain.
+- Register the panel as its own page-type `sidebarRightTabs` tab (`kind: guide-panel`, `priority: extension`) and open it through `sidebarRight.openTab`. `guide-sidebar-adapter` becomes a read-only capability probe that stays `unsupported` and never affects the panel.
+- `guide-manager` drops the exact host/build pin and the per-file artifact hashes; host ranges are advisory and only a proven mismatch blocks install, upgrade or migration.
+- Fix a route-B regression found by an isolated 0.2.2-rc.5 host boot: the goal driver injects only `agents`/`goals`/`sessions`, so `subagents` could be undefined when the adapter applied and the facade froze `native` (`reason: missing-wait-for-tree-work`), leaving guidance conversations in the goal join. The adapter now decides from the live service, watches for a late injection, and re-checks capability on every join (commit `d11f976`).
+- Verified: 53 test paths (51 suites plus 2 generated-artifact checks), `npm run repo:check`, compatibility matrix C-1…C-8, and an isolated profile install of the seven packaged plugins with zero compatibility warnings. Still unverified: opening the panel in a real GUI, control refusal inside a real subagent tree, the fifth-guide refusal, goal continuation and cold-resume settlement (checklist 6.3/6.6).
+
 ## preset 1.4.7 readonly facts and context budget — 2026-11-30 (unpublished, four live functional cases passed; expression review partial)
 
 - Make read and the compatible refresh alias reread the brief and compute freshness without persisting timestamps, observation coverage, authority or receipts. Remove the unused internal writing refresh method.

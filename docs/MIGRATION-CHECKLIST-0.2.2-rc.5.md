@@ -6,6 +6,8 @@
 
 ## 阶段 0：准备
 
+> 2026-12-02 晚复跑：0.2–0.4 复现通过；0.1 的“5 个 incompatible”无法现场复现，因为本机 desktop profile 已在 17:39 被清空（`dependencies: {}`，无 `node_modules`/`.guide-manager`/全局 guide 技能），基线输出仍留在 `evidence/migration-0.2.2-rc.5-2026-12-02/baseline/plugin-ls.txt`。另：本机没有 PowerShell 7，`npm test` 有 8 个套件 `spawn pwsh ENOENT`，用 5.1 临时 shim 复跑得到 53/53。详见 `evidence/migration-0.2.2-rc.5-2026-12-02/stage6/verify-report.md`。
+
 - [x] 0.1 记录基线：`& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop ls 2>&1 | Select-String "incompatible"`，确认只剩 5 个 `@local/dsh-guide-*`。
 - [x] 0.2 建分支：`git switch -c feat/dsh-0.2.2-rc.5`（从当前默认分支切）。
 - [x] 0.3 记录插件版本基线到 `evidence/` 或 CHANGELOG 草稿：`guide-panel 1.2.1 / guide-preset 1.4.7 / guide-manager 1.4.2` 等（以 `dsh plugin ls` 输出为准）。
@@ -60,6 +62,7 @@
   - 改为包装公共 `subagents.startActivation`（或 provider 内部计数），保留 `reserve=2 / maxGuides=4` 语义与错误码 `ACTIVATION_LIMIT_REACHED`；
   - `shape()` 只探测 `startActivation/registerProvider/listDescendants`。
 - [x] 4.2 `guide-goal-adapter/core.js`：`manager.waitForChildren` → `subagents.waitForTreeWork`；门面只覆盖该方法；删除 `functionHash` 比较。
+  → 2026-12-02 晚：隔离宿主启动暴露一个真回归——goal driver 只注入 `agents/goals/sessions`，`apply` 时 `subagents` 可能还没就绪，`enabled` 被冻结成 false，门面直接 `native`（`missing-wait-for-tree-work`），goal 续轮仍会被指导会话阻塞。已改成按活服务判定 + 监听迟到注入 + 每次 join 重查能力（提交 `d11f976`），并补了两条回归测试。
 - [x] 4.3 `guide-shield/core.js`＋`identity.js`：保留 `followup/steer/inject` 包装；启动探测三方法存在性，缺失则 `unsupported` 并打日志；身份读取优先用 `subagents.namesOf`，保留 `snapshotEvents` 兜底。
   → 实现为 `probeAgentMethods()` + 启动日志 + 逐父会话 `partial`；身份读取仍以 `snapshotEvents` 为主，`namesOf` 只用于工具面寻址（`namesOf` 不携带 provider 信息，无法判定指导）。
 - [ ] 4.4 验证：并发第 5 个指导被拒；goal 续轮不被指导阻塞；冷恢复结算不进主对话（三条都要在隔离 profile 实测）。（待 6.3）
@@ -79,11 +82,19 @@
 ## 阶段 6：验证与收尾
 
 - [x] 6.1 `npm run repo:check`、`npm test`、`node scripts/validation/compat-matrix.mjs`。→ 53/53、repo:check 通过、C-1…C-8 通过（C-9/C-10 与基线同为设计内 blocked）。
-- [ ] 6.2 隔离 profile 安装（沿用现有脚本：`npm run pack:local` + `scripts/install-guide-integration.mjs` 或既有流程），确认 `dsh plugin ls` 零告警。
+- [x] 6.2 隔离 profile 安装（沿用现有脚本：`npm run pack:local` + `scripts/install-guide-integration.mjs` 或既有流程），确认 `dsh plugin ls` 零告警。
+  → 用 `dist/1.1.0-ba72997b02e6/` 的 7 个 tgz + 宿主自带 pnpm 11.28.5 装进 `%TEMP%\dsh-iso-0.2.2-rc.5`（官方 `dsh plugin add`），`dsh plugin --profile iso ls` 0 处 `incompatible`；`guide-engine` 是库不是插件，随 preset 打包，不出现在 profile。注意 `DSH_HOME` 不要放在中文路径下（`dsh plugin add` 会把 `file:` 路径写成乱码）。证据见 `evidence/migration-0.2.2-rc.5-2026-12-02/stage6/iso-install/`。
 - [ ] 6.3 隔离 profile 冒烟脚本（按设计文档第 7 节 7 条验收）逐条勾。
-- [ ] 6.4 更新 `CHANGELOG.md` 与相关 docs（`LIMITS.md` 的支持范围、`INSTALLATION.md` 的升级步骤）。
-- [ ] 6.5 记录回滚点：迁移前 tag + `package.json.bak-*` + 本机 `.guide-manager` tgz 缓存位置。
+  → 已能跑通的部分见 6.1/6.2（`dsh plugin ls` 零告警、三条命令全绿）。2026-12-02 晚用 `guide-goal-adapter/scripts/smoke.mjs --integration` 起了一个真实隔离宿主（`dsh web` 端口起来、`/guide/api/state` 返回 `panelCompat.mode=ready`），确认 0.2.2 上面板宿主半部能加载；同一轮发现并修掉了 goal 适配器的迟到 `subagents` 回归（见 4.2）。**其余五条仍未实测**，阻塞原因与下一步：
+  - 既有 `guide-goal-adapter/test/host-fixture.mjs` 是给 0.2.1 工具契约写的：注册 `@deepseek-ai/dsh-tool-subagent-control/list-agents` 子路径（0.2.2 已删）、`list_agents` 行按 `id` 断言（0.2.2 行只有 `name/status/description`）、`send_message` 传 `agent_id`（0.2.2 是 `agent` 名字）。要复用它得先按新契约重写 o6/o8 探针（约 200 行），否则断言必然失败；
+  - `/guide/api/start` 建指导会话这条已验证可用（smoke 里 parent 在线时能返回 `childId`），但"面板页签能点开、能发消息、`send_message` 被拒原因在 GUI 里可见"仍需要真实 GUI + 模型；
+  - 第 5 个并发指导被拒、冷恢复结算不进主对话，需要真实 subagent 树（`host-fixture` 的 o6/o8 探针修好后可覆盖）。
+- [x] 6.4 更新 `CHANGELOG.md` 与相关 docs（`LIMITS.md` 的支持范围、`INSTALLATION.md` 的升级步骤）。
+  → `CHANGELOG.md` 新增 “DSH 0.2.2-rc.5 route B” 条目（含已知未验证项）；`LIMITS.md` 支持范围改为 `>=0.2.2-rc.5 <0.3.0` / Cordis `>=4.1.0 <5.0.0` 并写明探测只保证形状、同步 guard 的边界；`INSTALLATION.md` 环境要求与新增 3.1“从 0.2.1-rc.3 升到 0.2.2-rc.5”；`README.md` 支持基线同步。
+- [x] 6.5 记录回滚点：迁移前 tag + `package.json.bak-*` + 本机 `.guide-manager` tgz 缓存位置。
+  → tag `pre-dsh-0.2.2-rc.5` → `5cd3463`（迁移前）；`dsh-0.2.2-rc.5-preview` → 迁移结果；旧字节快照 `dist/pre-dsh-0.2.2-rc.5-5cd3463/`（从 tag 重新 `pack:local` 出的 7 个 tgz）；desktop profile 备份在 `~/.dsh/backups/desktop-20261202-1918/` 与 `package.json.bak-20261202-1918`；原 `.guide-manager/package-cache` 已随 profile 清空消失，见 `evidence/migration-0.2.2-rc.5-2026-12-02/stage6/rollback.md`。
 - [ ] 6.6 本机桌面 profile 受控升级：先停服务/备份，再装新 tgz；失败按 6.5 回滚。
+  → 不能在本会话内做：当前 GUI 就是本机 desktop profile 的宿主进程，装包后重启会终止本会话。且**本机 desktop profile 现在已被清空**（`dependencies: {}`，无 `node_modules`/`.guide-manager`/全局 guide 技能），所以 6.6 实际是"先恢复再升级"。需要用户确认后按 `INSTALLATION.md` 3.1 执行。
 
 ## 阶段 7：完成定义
 

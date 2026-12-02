@@ -18,12 +18,14 @@
 
 截至 2026-12-01，本机 desktop 已冷安装 preset **1.4.7** / guide skill **5.5**：九个指导工具、schema 2、逐条验收和明确来源的跨会话证据。核心执行已复测，说明准确性仍有问题。当前暂停微调与安装，统一整理历轮原因，见 [问题汇总](docs/ISSUE-REVIEW.md)；代码规则见 [契约](docs/GUIDE-STATE.md)，证据见 [集成测试](docs/INTEGRATION-TEST.md)。
 
+2026-12-02：运行时已迁到 DSH `0.2.2-rc.5` 的公共扩展点（`engines.dsh` + 特性探测 + `tools.guard` + `sidebarRightTabs`），本地检查与隔离 profile 安装通过；真实 GUI / 模型验收仍未完成，进度见 [迁移执行清单](docs/MIGRATION-CHECKLIST-0.2.2-rc.5.md)。同日发现本机 desktop profile 被清空（只剩空 `dependencies`），重装属于清单 6.6。
+
 | 项目 | 值 |
 |---|---|
 | 仓库记录的已发布 Release | `guide-v1.6.1` |
 | manager | `1.4.2`（live `1.4.2`） |
 | 已发布六组件基线 | `1.2.1`；本机 preset 另装 `1.4.7`，其余沿用既有组合 |
-| 支持基线 | DSH `0.2.1-rc.3`、Cordis `4.0.5`、better-sidebar `0.28.2` |
+| 支持基线 | DSH `>=0.2.2-rc.5 <0.3.0`、Cordis `>=4.1.0 <5.0.0`；better-sidebar 不再是面板必需 |
 | 分发 | GitHub Releases；npm 未发布，包为 `private:true` / `UNLICENSED` |
 
 manager 1.4.2 / `guide-v1.6.1` 的发布与自升级是历史已完成事项；本机新 preset 的冷安装与该发布组合分别记录。个人安装通过不代表 manager 的发布清单已经纳入新 preset。
