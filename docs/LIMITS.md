@@ -9,6 +9,8 @@
 - 0.2.2 的启动探测只证明公共 API 的形状（`subagents.startActivation/listDescendants/namesOf/resolveName/waitForTreeWork`、`tools.guard` 等），不证明语义。任一项缺失时会进入 `unsupported` 并带 reason（如 `tools-guard-unavailable`、`missing-host-contract`），不会静默当成可用。
 - `tools.guard` 在 0.2.2 是同步调用，而 `subagents.resolveName` 是异步的：守卫只能拦“已知道是指导”的目标，精确解析由一层 execute 包装完成。并发改名或旧名字可能短暂穿透守卫，最终仍会被包装拒绝。
 - 0.2.2 的 `subagents` 经 Cordis 访问器代理暴露，**方法赋值会被静默忽略**（实测 `write: silently-ignored`）。所以准入在 0.2.2 上是 `advisory-panel-assert`：面板在创建前调用 `assertAvailable`，第 5 个指导会被拒；绕过面板直接调用 `subagents.startActivation` 的第三方不受 `reserve/maxGuides` 约束。state 的 `enforcement` 字段区分 `public-start-activation`（硬校验）与 `advisory-panel-assert`（面板门禁），不要当成同一种保证。
+- **O6 投影在 0.2.2 上目前不生效（已知缺口，待修）**：0.2.2 的工具按 Agent scope 注册，`tools.get(name)` 不传 scope 时只查全局视图；隔离真实 Host 实测 `tools.get('list_agents') === undefined`，而 `tools.view(agent).visible` 里才有 `list_agents`/`send_message`。因此 `modelProjection` 报 `idle / no-target-tools`，模型的 `list_agents` 仍会列出指导会话、`send_message` 指向指导也成功。修复方向是按 `agents.list()` + `tools.view(agent)` 逐个 Agent 包装定义（同一函数对象可共享），并在 `agent/created` 与 `tools/change` 时重扫；在这之前**不要把 O6 当作已生效**。
+- 隔离 profile 的默认 preset 里没有 `interrupt_agent`（只有 `list_agents`/`send_message`）。`guide-panel` 的 `TARGET_NAMES` 仍包含它，缺少时只会得到 `not-exposed`；这不影响其他两个工具，但意味着"中断指导"在 0.2.2 上需要另找入口。
 - 模型接口契约 2，项目 schema 2；兼容读取 schema 1，写入前迁移并备份。旧模型参数已移除，不能依赖旧工具描述继续调用。
 - 当前权限只来自宿主人类命令。项目文件、观察记录、技能同意、完成标记都不能签发权限。
 - 指导默认讨论不落盘；读、刷新和推荐工具均只读。观察来源仍需要模型如实记录，不是系统证明模型理解全部历史。

@@ -191,4 +191,31 @@ for (const [capacity, reserve, maxGuides] of [[2, 2, 4], [1, 2, 4], [8, 8, 4], [
   admission.dispose()
 }
 
+// ── repeated proxy reads do not stack admission wrappers ─────────────────
+{
+  const agents = new Map([['a', { id: 'a' }], ['g-0', { id: 'g-0', session: session('guide-fork') }]])
+  const target = {
+    typertRemote: Object.freeze({ service: 'subagents' }),
+    config: { maxActiveSubagents: { get: () => 8 } },
+    registerProvider() {},
+    rootOf: () => ({ id: 'root' }),
+    listDescendants: async () => [{ id: 'g-0', path: 'g-0', mode: 'continuable' }],
+    namesOf: (agent) => ({ self: agent.id }),
+    resolveName: async (_caller, name) => name,
+    startActivation: async () => ({ childId: 'child' }),
+  }
+  // Cordis hands out a fresh proxy per access over the same frozen binding.
+  const access = () => new Proxy(target, { get: (object, property) => Reflect.get(object, property, object) })
+  const admission = createAdmission({ agents: { get: id => agents.get(id) }, foldDescriptor,
+    SubagentError: NativeError, resolve: access })
+  for (let i = 0; i < 5; i += 1) await admission.state({ sessionId: 'a' })
+  const before = (await admission.state()).revision
+  // One guide activation must snapshot exactly once, not once per proxy read.
+  await target.startActivation({ provider: 'guide-fork', parent: agents.get('a'), signal: new AbortController().signal })
+  const after = (await admission.state()).revision
+  check(() => assert.equal(after - before, 2, 'one wrapper snapshot plus the state read'))
+  admission.dispose()
+  check(() => assert.equal(target.startActivation.name, 'startActivation'))
+}
+
 console.log(`guide-admission core: ${count} checks passed`)

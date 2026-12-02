@@ -308,9 +308,9 @@ export function apply(ctx) {
   async function child(parent, provider, tag, { maxDepth = 1, cwd = process.cwd(), prompt,
     agentOptions = { provider: 'li-deterministic', model: 'mock' } } = {}) {
     return ctx.subagents.startActivation({ provider, delivery: 'caller', label: provider === 'guide-fork' ? `指导: LI ${tag}` : `LI ${tag}`, signal: controller.signal,
-      request: { parent, prompt: [{ type: 'text', text: prompt ?? `LI_${tag.toUpperCase()}_HOLD` }], cwd,
-        maxDepth, agentOptions,
-        ...(provider === 'guide-fork' ? { agentPreset: 'guide' } : {}) },
+      parent, prompt: [{ type: 'text', text: prompt ?? `LI_${tag.toUpperCase()}_HOLD` }], cwd,
+      maxDepth, agentOptions,
+      ...(provider === 'guide-fork' ? { agentPreset: 'guide' } : {}),
     })
   }
 

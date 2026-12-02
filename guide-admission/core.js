@@ -68,6 +68,23 @@ export function createAdmission({ agents, foldDescriptor, SubagentError, sourceE
     }
   }
 
+  /**
+   * Stable identity of the service behind a Cordis accessor proxy.
+   *
+   * `ctx.get('subagents')` returns a fresh proxy per access, so comparing the
+   * proxy always differs and used to re-wrap the same method on every snapshot.
+   * Nested wrappers then each counted themselves as in-flight guidance and
+   * pushed the real child count past `maxGuides`. The Typert binding object is
+   * frozen and shared by every proxy over one service, so it is the key.
+   */
+  function serviceKey(service) {
+    try {
+      return service?.typertRemote ?? service
+    } catch {
+      return service
+    }
+  }
+
   /** Re-bind when the Host replaces the subagent service (lazy, no event needed). */
   function ensureBound() {
     if (typeof resolve !== 'function') return
@@ -77,7 +94,10 @@ export function createAdmission({ agents, foldDescriptor, SubagentError, sourceE
     } catch {
       return
     }
-    if (service !== undefined && service !== null && service !== current?.service) bind(service)
+    if (service === undefined || service === null) return
+    if (current !== undefined && current.service === service) return
+    if (current !== undefined && current.key !== undefined && current.key === serviceKey(service)) return
+    bind(service)
   }
 
   async function count(parent, signal) {
@@ -149,12 +169,13 @@ export function createAdmission({ agents, foldDescriptor, SubagentError, sourceE
     current = undefined
     bindError = undefined
     if (service === undefined || service === null) return
-    const existing = [...bindings].find((binding) => binding.service === service)
+    const key = serviceKey(service)
+    const existing = [...bindings].find((binding) => binding.key === key)
     if (existing !== undefined) { current = existing; return }
     if (sourceError) { bindError = sourceError; return }
     if (!shape(service)) { bindError = 'unsupported-subagent-contract'; return }
     const original = service.startActivation
-    const binding = { service, original, wrapper: null, advisory: false }
+    const binding = { service, original, wrapper: null, advisory: false, key }
     binding.wrapper = async function startActivationWithAdmission(spec) {
       // Ordinary work is untouched: no policy read, await or replacement.
       if (!active || spec?.provider !== GUIDE_PROVIDER || spec?.parent === undefined) return Reflect.apply(original, this, arguments)
@@ -167,13 +188,15 @@ export function createAdmission({ agents, foldDescriptor, SubagentError, sourceE
         inflight -= 1
       }
     }
-    // 0.2.2 exposes `subagents` through a Cordis accessor proxy: assigning a
-    // method is silently ignored. Keep the counts and the panel's
-    // assertAvailable gate instead of declaring the whole service unsupported.
+    // 0.2.2 exposes `subagents` through a Cordis accessor proxy that wraps
+    // functions on read, so identity comparison is not a valid proof. Compare
+    // the readable name instead; a proxy that swallows the write keeps the
+    // original name and the binding stays advisory.
     let wrapped = false
     try {
       service.startActivation = binding.wrapper
-      wrapped = service.startActivation === binding.wrapper
+      const readBack = service.startActivation
+      wrapped = readBack === binding.wrapper || readBack?.name === 'startActivationWithAdmission'
     } catch {
       wrapped = false
     }

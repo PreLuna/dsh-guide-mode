@@ -185,10 +185,10 @@ assert.match(ok.body.value.label, /^指导: /)
 assert.equal(calls.length, 1)
 assert.equal(calls[0].provider, GUIDE_PROVIDER)
 assert.equal(calls[0].delivery, 'caller')
-assert.equal(calls[0].request.parent, parent)
-assert.equal(calls[0].request.agentPreset, GUIDE_PRESET, 'the child must be composed with the guidance preset')
-assert.match(calls[0].request.prompt[0].text, /guidance conversation/i)
-assert.match(calls[0].request.prompt[0].text, /我现在该用什么技能？/)
+assert.equal(calls[0].parent, parent)
+assert.equal(calls[0].agentPreset, GUIDE_PRESET, 'the child must be composed with the guidance preset')
+assert.match(calls[0].prompt[0].text, /guidance conversation/i)
+assert.match(calls[0].prompt[0].text, /我现在该用什么技能？/)
 
 
 // The settlement notice of that child never reaches the parent...

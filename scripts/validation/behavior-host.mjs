@@ -1,0 +1,120 @@
+/**
+ * One isolated real Host that exercises the guidance panel API and the model
+ * tools: create a parent, start a guidance child, then check what the model
+ * tools see while that child is running.
+ *
+ * Safety: isolated DSH_HOME/profile under GUIDE_BEHAVIOR_DIR; the desktop
+ * profile is never read or written; only this Host PID is stopped.
+ */
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { spawn } from 'node:child_process'
+
+const workspace = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const out = resolve(workspace, process.env.GUIDE_BEHAVIOR_DIR ?? 'evidence/behavior-host')
+mkdirSync(out, { recursive: true })
+const home = join(out, 'isolated-home')
+const profile = join(home, 'profiles', 'behavior')
+mkdirSync(join(profile, 'node_modules/@local'), { recursive: true })
+const packages = ['guide-preset', 'guide-shield', 'guide-admission', 'guide-panel', 'guide-goal-adapter', 'guide-sidebar-adapter']
+const dependencies = {}
+for (const name of packages) {
+  const source = join(workspace, name)
+  const manifest = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'))
+  const target = join(profile, 'node_modules', manifest.name)
+  if (!existsSync(target)) symlinkSync(source, target, 'junction')
+  dependencies[manifest.name] = `link:${source.replaceAll('\\', '/')}`
+}
+writeFileSync(join(profile, 'package.json'), JSON.stringify({
+  name: 'dsh-guide-behavior', private: true, dependencies,
+  dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app',
+    '@deepseek-ai/dsh-tool-subagent-control', '@deepseek-ai/dsh-tool-subagent', ...Object.keys(dependencies)] } },
+}, null, 2) + '\n')
+writeFileSync(join(profile, 'cordis.yml'), '[]\n')
+writeFileSync(join(profile, 'cordis.patch.yml'), JSON.stringify([{ insert: [{
+  id: 'guide-behavior-fixture', name: join(workspace, 'scripts/validation/behavior-fixture.mjs').replaceAll('\\', '/'),
+}] }], null, 2) + '\n')
+
+const executable = process.env.DSH_ELECTRON ?? 'C:/Users/wang/AppData/Local/Programs/DeepSeek Harness/DeepSeek Harness.exe'
+const cli = join(dirname(executable), 'resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')
+const logs = []
+const child = spawn(executable, ['--expose-internals', cli, '--profile', 'behavior', '--no-open', '--host', '127.0.0.1', '--port', '0'], {
+  cwd: workspace, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+  env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', DSH_HOME: home, DSH_TELEMETRY_DISABLED: '1' },
+})
+child.stdout.on('data', chunk => logs.push(String(chunk)))
+child.stderr.on('data', chunk => logs.push(String(chunk)))
+
+const result = { steps: [] }
+const step = async (name, fn) => {
+  try {
+    const value = await fn()
+    result.steps.push({ name, ...value })
+    return value
+  } catch (error) {
+    result.steps.push({ name, error: String(error?.stack ?? error) })
+    return undefined
+  }
+}
+let baseUrl, cookie
+const deadline = Date.now() + 60000
+while (Date.now() < deadline) {
+  const found = logs.join('').match(/http:\/\/127\.0\.0\.1:\d+\/\?token=[A-Za-z0-9_-]+/)
+  if (found) {
+    const entry = new URL(found[0])
+    baseUrl = entry.origin
+    try {
+      const login = await fetch(found[0], { redirect: 'manual', signal: AbortSignal.timeout(1500) })
+      cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+    } catch {}
+    break
+  }
+  if (child.exitCode !== null) break
+  await new Promise(resolve => setTimeout(resolve, 250))
+}
+const post = async (path, body, timeout = 25000) => {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', cookie: cookie ?? '' },
+    body: JSON.stringify(body ?? {}), signal: AbortSignal.timeout(timeout),
+  })
+  const text = await response.text()
+  let parsed
+  try { parsed = JSON.parse(text) } catch { parsed = text }
+  return { status: response.status, body: parsed }
+}
+
+if (baseUrl) {
+  // Wait until the panel route answers (plugin ready).
+  for (let i = 0; i < 80; i += 1) {
+    try { const probe = await post('/guide/api/state', {}); if (probe.status < 500 && probe.status !== 401) break } catch {}
+    await new Promise(resolve => setTimeout(resolve, 250))
+  }
+  const parent = await step('create-parent', async () => (await post('/probe-behavior/parent')).body)
+  const sessionId = parent?.id
+  result.sessionId = sessionId
+  if (sessionId) {
+    await step('state-before', async () => (await post('/guide/api/state', { sessionId })).body)
+    await step('start-raw', async () => (await post('/probe-behavior/start-raw', { sessionId })).body)
+    const started = await step('panel-start', async () => (await post('/guide/api/start', { sessionId, question: 'PROBE_HOLD 我们现在在干什么' })).body)
+    const childId = started?.value?.childId
+    result.childId = childId
+    await step('names', async () => (await post('/probe-behavior/names', {})).body)
+    await step('tool-surface', async () => (await post('/probe-behavior/tool-surface', {})).body)
+    await step('list-agents', async () => (await post('/probe-behavior/tools', { name: 'list_agents', arguments: {} })).body)
+    const names = result.steps.find(item => item.name === 'names')?.names ?? {}
+    const guideName = Object.values(names).find(item => item?.self && item.self !== 'lead')?.self
+    result.guideName = guideName
+    if (guideName) {
+      await step('send-to-guide', async () => (await post('/probe-behavior/tools', { name: 'send_message', arguments: { agent: guideName, message: 'probe' } })).body)
+      await step('interrupt-guide', async () => (await post('/probe-behavior/tools', { name: 'interrupt_agent', arguments: { agent: guideName } })).body)
+    }
+    await step('state-during', async () => (await post('/guide/api/state', { sessionId })).body)
+  }
+}
+writeFileSync(join(out, 'behavior-result.json'), `${JSON.stringify(result, null, 2)}\n`)
+writeFileSync(join(out, 'host.log'), logs.join('').replace(/([?&]token=)[^\s"'<>]+/g, '$1[redacted]'))
+child.kill('SIGTERM')
+await Promise.race([new Promise(resolve => child.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 4000))])
+if (child.exitCode === null) child.kill('SIGKILL')
+console.log(JSON.stringify(result, null, 2))

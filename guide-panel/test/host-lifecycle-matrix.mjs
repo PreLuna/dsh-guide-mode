@@ -38,9 +38,9 @@ export async function runLifecycleMatrix(ctx, h) {
     entered.delete('o8'); gates.set('o8', Promise.withResolvers())
     const receipt = await ctx.subagents.startActivation({ provider, delivery,
       label: provider === 'guide-fork' ? '指导: O2 lifecycle' : 'O2 ordinary work', signal: controller.signal,
-      request: { parent, prompt: [{ type: 'text', text: hold ? 'LI_O8_HOLD' : 'O2 immediate completion' }],
-        cwd: process.cwd(), maxDepth: 1, agentOptions: { provider: 'li-deterministic', model: 'mock' },
-        ...(provider === 'guide-fork' ? { agentPreset: 'guide' } : {}) } })
+      parent, prompt: [{ type: 'text', text: hold ? 'LI_O8_HOLD' : 'O2 immediate completion' }],
+      cwd: process.cwd(), maxDepth: 1, agentOptions: { provider: 'li-deterministic', model: 'mock' },
+      ...(provider === 'guide-fork' ? { agentPreset: 'guide' } : {}) })
     if (hold) await until(() => entered.has('o8'), 'O2 child entered deterministic model')
     return receipt
   }
@@ -146,8 +146,8 @@ export async function runLifecycleMatrix(ctx, h) {
     watch(closingParent)
     // Keep both children on the same unresolved model gate.
     const closingWork = await ctx.subagents.startActivation({ provider: 'spawn', delivery: 'parent', label: 'O2 closing work',
-      signal: controller.signal, request: { parent: closingParent, prompt: [{ type: 'text', text: 'LI_O8_HOLD' }],
-        cwd: process.cwd(), maxDepth: 1, agentOptions: { provider: 'li-deterministic', model: 'mock' } } })
+      signal: controller.signal, parent: closingParent, prompt: [{ type: 'text', text: 'LI_O8_HOLD' }],
+        cwd: process.cwd(), maxDepth: 1, agentOptions: { provider: 'li-deterministic', model: 'mock' } })
     await ctx.subagents.drainDescendants([closingParent])
     await Promise.all([closingGuide.result, closingWork.result])
     check(notices.some(item => item.child === closingGuide.childId && item.closing && !item.childLive && !item.sessionLive),

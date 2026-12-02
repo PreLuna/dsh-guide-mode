@@ -306,11 +306,12 @@ async function startThread(ctx, presetId, limits, shield, identity, payload) {
       // Our own provider: parent seed + independent preset in one child.
       provider: GUIDE_PROVIDER,
       label,
-      request: {
-        parent,
-        agentPreset: presetId,
-        prompt: [{ type: 'text', text: `${GUIDE_PREAMBLE}\n${question}` }],
-      },
+      // 0.2.2 flattened the start request: parent/prompt/preset live on the
+      // activation spec itself; a nested `request` object is ignored and
+      // leaves spec.parent undefined.
+      parent,
+      agentPreset: presetId,
+      prompt: [{ type: 'text', text: `${GUIDE_PREAMBLE}\n${question}` }],
       signal: AbortSignal.timeout(CREATE_TIMEOUT_MS),
       // The guidance conversation is not a task the parent waits for: no
       // completion notice is delivered into the main conversation.

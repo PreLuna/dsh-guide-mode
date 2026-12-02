@@ -1,0 +1,135 @@
+/**
+ * Minimal behavior fixture for one isolated real Host.
+ *
+ * It registers a deterministic model, exposes the live Agent through a fenced
+ * route, and lets the runner call the panel API and the model tools. No
+ * external model request, no desktop-profile access.
+ */
+export const name = 'guide-behavior-fixture'
+export const inject = ['llm', 'agents', 'agentPresets', 'webServer', 'connection', 'tools', 'subagents', 'sessions']
+
+const state = { parentId: null, error: null }
+
+function json(res, value, status = 200) {
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+  res.end(JSON.stringify(value))
+}
+
+export function apply(ctx) {
+  const adapter = {
+    providerInfo: id => ({ id, name: 'Isolated deterministic model' }),
+    providerRetryPolicy() {},
+    listModels: async () => [{ id: 'mock', name: 'mock' }],
+    resolveModel: async (provider, id) => ({ provider, id, name: id }),
+    async prepareCall(provider, id) { return { model: await this.resolveModel(provider, id), stream: options => this.stream(options) } },
+    async *stream(options) {
+      const text = options.messages.flatMap(message => message.content)
+        .filter(block => block?.type === 'text').map(block => block.text).join('\n')
+      // Hold-tagged turns stay running until the runner releases them.
+      if (text.includes('PROBE_HOLD')) {
+        await new Promise(resolve => setTimeout(resolve, 15000))
+      }
+      yield { type: 'text-delta', index: 0, text: 'Isolated behavior turn complete.' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    },
+  }
+  ctx.llm.registerAdapter(['li-deterministic'], adapter)
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'prefix', path: '/probe-behavior',
+    handler(req, res) {
+      const rejection = ctx.connection.requestRejection(req)
+      if (rejection) { json(res, { ok: false, error: 'forbidden' }, rejection); return }
+      const command = new URL(req.url, 'http://probe.test').pathname.split('/').at(-1)
+      void (async () => {
+        try {
+          if (command === 'parent') {
+            if (state.parentId === null) {
+              const handle = await ctx.agents.create({
+                sessionId: `probe-parent-${Date.now()}`,
+                meta: { cwd: process.cwd() },
+                agentOptions: { provider: 'li-deterministic', model: 'mock' },
+                setup: async child => { await ctx.agentPresets.mount(child, ctx.agentPresets.defaultId) },
+              })
+              state.parentId = handle.agent.id
+              state.handle = handle
+            }
+            json(res, { ok: true, id: state.parentId })
+            return
+          }
+          if (command === 'tools') {
+            const body = await new Promise(resolve => {
+              const chunks = []
+              req.on('data', chunk => chunks.push(chunk))
+              req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')) } catch { resolve({}) } })
+            })
+            const agent = ctx.agents.get(body.agentId ?? state.parentId)
+            if (agent === undefined) { json(res, { ok: false, error: 'no-live-parent' }, 400); return }
+            const batch = await ctx.tools.execute({
+              calls: [{ id: `probe-${body.name}-${Date.now()}`, name: body.name, arguments: JSON.stringify(body.arguments ?? {}) }],
+              agent,
+              signal: AbortSignal.timeout(20000),
+            })
+            const outcome = Array.isArray(batch?.results) ? batch.results[0] : undefined
+            const outcomeResult = outcome?.result ?? outcome
+            const text = Array.isArray(outcomeResult?.content)
+              ? outcomeResult.content.filter(block => block?.type === 'text').map(block => block.text).join('\n') : null
+            json(res, { ok: true, batchShape: Object.keys(batch ?? {}), isError: outcomeResult?.isError === true, value: outcomeResult?.value ?? null, text })
+            return
+          }
+          if (command === 'start-raw') {
+            const body = await new Promise(resolve => {
+              const chunks = []
+              req.on('data', chunk => chunks.push(chunk))
+              req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')) } catch { resolve({}) } })
+            })
+            const parent = ctx.agents.get(state.parentId)
+            try {
+              const started = await ctx.subagents.startActivation({
+                provider: 'guide-fork',
+                label: '指导: probe',
+                parent,
+                agentPreset: 'guide',
+                prompt: [{ type: 'text', text: 'PROBE_HOLD 我们现在在干什么' }],
+                signal: AbortSignal.timeout(20000),
+                delivery: 'caller',
+              })
+              json(res, { ok: true, childId: started?.childId ?? null, keys: started ? Object.keys(started) : [] })
+            } catch (error) {
+              json(res, { ok: false, message: String(error?.message ?? error), stack: String(error?.stack ?? error) }, 500)
+            }
+            return
+          }
+          if (command === 'tool-surface') {
+            const parent = ctx.agents.get(state.parentId)
+            let global
+            let scoped
+            try { global = ctx.tools.get('list_agents') === undefined ? 'undefined' : 'present' } catch (error) { global = `threw:${error?.message ?? error}` }
+            try { scoped = [...ctx.tools.view(parent).visible.keys()].filter(name => ['list_agents', 'send_message', 'interrupt_agent', 'interrupt'].includes(name)) } catch (error) { scoped = [`threw:${error?.message ?? error}`] }
+            json(res, { ok: true, global, scoped, agentMethods: Object.getOwnPropertyNames(Object.getPrototypeOf(ctx.agents)).slice(0, 40) })
+            return
+          }
+          if (command === 'names') {
+            const body = await new Promise(resolve => {
+              const chunks = []
+              req.on('data', chunk => chunks.push(chunk))
+              req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')) } catch { resolve({}) } })
+            })
+            const parent = ctx.agents.get(state.parentId)
+            const names = {}
+            for (const entry of await ctx.subagents.listDescendants(parent.id, AbortSignal.timeout(5000))) {
+              const agent = ctx.agents.get(entry.id)
+              if (agent !== undefined) names[entry.id] = ctx.subagents.namesOf(agent)
+            }
+            json(res, { ok: true, names })
+            return
+          }
+          json(res, { ok: false, error: `unknown probe ${command}` }, 404)
+        } catch (error) {
+          state.error = String(error?.stack ?? error)
+          json(res, { ok: false, error: String(error?.message ?? error), cause: String(error?.cause?.message ?? ''), causeStack: String(error?.cause?.stack ?? ''), errors: (error?.errors ?? []).map(item => String(item?.message ?? item)), stack: state.error }, 500)
+        }
+      })()
+    },
+  }), 'behavior fixture route')
+}
