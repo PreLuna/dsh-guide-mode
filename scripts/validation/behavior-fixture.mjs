@@ -100,6 +100,16 @@ export function apply(ctx) {
             }
             return
           }
+          if (command === 'join') {
+            const parent = ctx.agents.get(state.parentId)
+            const started = Date.now()
+            const outcome = await Promise.race([
+              ctx.subagents.waitForTreeWork(parent).then(() => 'returned'),
+              new Promise(resolve => setTimeout(() => resolve('timeout'), 2500)),
+            ])
+            json(res, { ok: true, outcome, elapsedMs: Date.now() - started })
+            return
+          }
           if (command === 'tool-surface') {
             const parent = ctx.agents.get(state.parentId)
             let global

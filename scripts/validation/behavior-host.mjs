@@ -100,6 +100,7 @@ if (baseUrl) {
     const childId = started?.value?.childId
     result.childId = childId
     await step('names', async () => (await post('/probe-behavior/names', {})).body)
+    await step('join-while-guides-run', async () => (await post('/probe-behavior/join', {}, 8000)).body)
     await step('tool-surface', async () => (await post('/probe-behavior/tool-surface', {})).body)
     await step('list-agents', async () => (await post('/probe-behavior/tools', { name: 'list_agents', arguments: {} })).body)
     const names = result.steps.find(item => item.name === 'names')?.names ?? {}
