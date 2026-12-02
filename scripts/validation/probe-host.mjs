@@ -16,7 +16,7 @@ mkdirSync(out, { recursive: true })
 const home = join(out, 'isolated-home')
 const profile = join(home, 'profiles', 'probe-host')
 mkdirSync(join(profile, 'node_modules/@local'), { recursive: true })
-const packages = ['guide-preset', 'guide-shield', 'guide-admission', 'guide-panel', 'guide-goal-adapter', 'guide-sidebar-adapter']
+const packages = ['guide-preset', 'guide-shield', 'guide-admission', 'guide-panel', 'guide-goal-adapter', 'guide-sidebar-adapter', 'guide-manager']
 const dependencies = {}
 for (const name of packages) {
   const source = join(workspace, name)
@@ -51,6 +51,33 @@ while (Date.now() < deadline && !existsSync(probeOut)) {
 }
 // The probe writes once early and once after the host settles.
 if (existsSync(probeOut)) await new Promise(resolve => setTimeout(resolve, 4500))
+// Manager page backend regression: its fenced state route must answer.
+const manager = { status: 'not-probed' }
+try {
+  const entry = logs.join('').match(/http:\/\/127\.0\.0\.1:\d+\/\?token=[A-Za-z0-9_-]+/)
+  if (entry) {
+    const login = await fetch(entry[0], { redirect: 'manual', signal: AbortSignal.timeout(2000) })
+    const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+    const base = new URL(entry[0]).origin
+    const response = await fetch(`${base}/guide-manager/api/state`, { headers: { cookie }, signal: AbortSignal.timeout(8000) })
+    const text = await response.text()
+    let body
+    try { body = JSON.parse(text) } catch { body = { raw: text.slice(0, 400) } }
+    const value = body?.value ?? body?.data ?? body
+    manager.status = response.status
+    manager.host = value?.host ?? null
+    manager.manager = value?.manager ?? null
+    manager.components = Array.isArray(value?.components)
+      ? value.components.map(item => ({ component: item.component ?? item.key, version: item.version, status: item.status }))
+      : value?.components ?? null
+    manager.warnings = value?.warnings ?? null
+    manager.cache = value?.cache ?? null
+    manager.distribution = value?.distribution ?? null
+  } else manager.status = 'no-entry-url'
+} catch (error) {
+  manager.status = `error:${String(error?.message ?? error)}`
+}
+writeFileSync(join(out, 'manager-state.json'), `${JSON.stringify(manager, null, 2)}\n`)
 child.kill('SIGTERM')
 await Promise.race([new Promise(resolve => child.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 3000))])
 if (child.exitCode === null) child.kill('SIGKILL')

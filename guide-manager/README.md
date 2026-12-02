@@ -3,8 +3,10 @@
 DSH 指导模式的独立管理组件。它在官方插件页注册「指导」tab，负责六组件安装/升级/恢复/卸载/修复、manager 自升级、公开 Release 来源、来源迁移、故障恢复和包缓存。
 
 - 当前版本：`1.4.2`
-- 支持基线：DSH `0.2.1-rc.3`、Cordis `4.0.5`、better-sidebar `0.28.2`
+- 支持基线：DSH `>=0.2.2-rc.5 <0.3.0`、Cordis `>=4.1.0 <5.0.0`；`better-sidebar` 可选（面板不再依赖）
 - 分发：GitHub Releases；不发布 npm
+
+> 1.4 起退役宿主精确钉版：`dshGuide.host` 改版本范围，删除 `build` 与 `dshGuide.artifacts`（7 个宿主文件的逐字节 sha256 校验）。宿主版本只在**明确不匹配**时阻断，读不到时记为未校验。包/发布/事务的 `sha256` 保留：缓存文件名、发布清单与 `SHA256SUMS`、GitHub asset digest、计划/事务指纹、迁移目标 SHA。
 
 manager 可以单独运行，不要求六组件已安装。
 
