@@ -62,7 +62,7 @@
   - 改为包装公共 `subagents.startActivation`（或 provider 内部计数），保留 `reserve=2 / maxGuides=4` 语义与错误码 `ACTIVATION_LIMIT_REACHED`；
   - `shape()` 只探测 `startActivation/registerProvider/listDescendants`。
 - [x] 4.2 `guide-goal-adapter/core.js`：`manager.waitForChildren` → `subagents.waitForTreeWork`；门面只覆盖该方法；删除 `functionHash` 比较。
-  → 2026-12-02 晚：隔离宿主启动暴露一个真回归——goal driver 只注入 `agents/goals/sessions`，`apply` 时 `subagents` 可能还没就绪，`enabled` 被冻结成 false，门面直接 `native`（`missing-wait-for-tree-work`），goal 续轮仍会被指导会话阻塞。已改成按活服务判定 + 监听迟到注入 + 每次 join 重查能力（提交 `d11f976`），并补了两条回归测试。
+  → 2026-12-02 晚：隔离宿主启动暴露一个真回归——goal driver 只注入 `agents/goals/sessions`，`apply` 时 `subagents` 可能还没就绪，`enabled` 被冻结成 false，门面直接 `native`（`missing-wait-for-tree-work`），goal 续轮仍会被指导会话阻塞。已改成按活服务判定 + 监听迟到注入 + 每次 join 重查能力（提交 `d11f976`），并补了两条回归测试；同一隔离宿主复跑 `adapter.mode` 已是 `ready`（修复前 `native`）。
 - [x] 4.3 `guide-shield/core.js`＋`identity.js`：保留 `followup/steer/inject` 包装；启动探测三方法存在性，缺失则 `unsupported` 并打日志；身份读取优先用 `subagents.namesOf`，保留 `snapshotEvents` 兜底。
   → 实现为 `probeAgentMethods()` + 启动日志 + 逐父会话 `partial`；身份读取仍以 `snapshotEvents` 为主，`namesOf` 只用于工具面寻址（`namesOf` 不携带 provider 信息，无法判定指导）。
 - [ ] 4.4 验证：并发第 5 个指导被拒；goal 续轮不被指导阻塞；冷恢复结算不进主对话（三条都要在隔离 profile 实测）。（待 6.3）
