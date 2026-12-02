@@ -12,7 +12,10 @@
 
 ## 状态
 
-`guideGoalAdapter.getState()` 返回 `ready` / `filtered` / `native` 及诊断原因。panel 的 `/guide/api/state` 暴露该状态；`native` 表示指导仍可能阻挡续轮。
+`guideGoalAdapter.getState()` 返回 `ready` / `filtered` / `native` / `starting` 及诊断原因。panel 的 `/guide/api/state` 暴露该状态；`native` 表示指导仍可能阻挡续轮。
+
+- `starting` + `subagent-service-pending`：adapter 已挂载，但 `subagents` 还没就绪。goal driver 只注入 `agents/goals/sessions`，所以这个服务常常晚到；adapter 会订阅它，到达后自动切到 `ready`。不要把 `starting` 当成 `native`。
+- `native` + `missing-wait-for-tree-work` / `unsupported-join-contract`：宿主确实没有公共 join API，只能走原生等待。
 
 ## 安装
 

@@ -83,7 +83,7 @@
 
 - [x] 6.1 `npm run repo:check`、`npm test`、`node scripts/validation/compat-matrix.mjs`。→ 53/53、repo:check 通过、C-1…C-8 通过（C-9/C-10 与基线同为设计内 blocked）。
 - [x] 6.2 隔离 profile 安装（沿用现有脚本：`npm run pack:local` + `scripts/install-guide-integration.mjs` 或既有流程），确认 `dsh plugin ls` 零告警。
-  → 用 `dist/1.1.0-ba72997b02e6/` 的 7 个 tgz + 宿主自带 pnpm 11.28.5 装进 `%TEMP%\dsh-iso-0.2.2-rc.5`（官方 `dsh plugin add`），`dsh plugin --profile iso ls` 0 处 `incompatible`；`guide-engine` 是库不是插件，随 preset 打包，不出现在 profile。注意 `DSH_HOME` 不要放在中文路径下（`dsh plugin add` 会把 `file:` 路径写成乱码）。证据见 `evidence/migration-0.2.2-rc.5-2026-12-02/stage6/iso-install/`。
+  → 用 `dist/1.1.0-ba72997b02e6/` 的 7 个 tgz + 宿主自带 pnpm 11.28.5 装进 `%TEMP%\dsh-iso-0.2.2-rc.5`（官方 `dsh plugin add`），`dsh plugin --profile iso ls` 0 处 `incompatible`；`guide-engine` 是库不是插件，随 preset 打包，不出现在 profile。注意 `DSH_HOME` 不要放在中文路径下（`dsh plugin add` 会把 `file:` 路径写成乱码）。随后修掉 goal 适配器回归（`d11f976`）又从 `e0c2335` 重新打包成 `dist/1.1.0-e0c233549f54/`，在 `%TEMP%\dsh-iso-final-0.2.2-rc.5` 复验同样 0 处告警。证据见 `evidence/migration-0.2.2-rc.5-2026-12-02/stage6/iso-install/` 与 `iso-install-final/`。
 - [ ] 6.3 隔离 profile 冒烟脚本（按设计文档第 7 节 7 条验收）逐条勾。
   → 已能跑通的部分见 6.1/6.2（`dsh plugin ls` 零告警、三条命令全绿）。2026-12-02 晚用 `guide-goal-adapter/scripts/smoke.mjs --integration` 起了一个真实隔离宿主（`dsh web` 端口起来、`/guide/api/state` 返回 `panelCompat.mode=ready`），确认 0.2.2 上面板宿主半部能加载；同一轮发现并修掉了 goal 适配器的迟到 `subagents` 回归（见 4.2）。**其余五条仍未实测**，阻塞原因与下一步：
   - 既有 `guide-goal-adapter/test/host-fixture.mjs` 是给 0.2.1 工具契约写的：注册 `@deepseek-ai/dsh-tool-subagent-control/list-agents` 子路径（0.2.2 已删）、`list_agents` 行按 `id` 断言（0.2.2 行只有 `name/status/description`）、`send_message` 传 `agent_id`（0.2.2 是 `agent` 名字）。要复用它得先按新契约重写 o6/o8 探针（约 200 行），否则断言必然失败；
