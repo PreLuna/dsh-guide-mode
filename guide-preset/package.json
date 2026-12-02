@@ -14,6 +14,9 @@
   "dependencies": {
     "@fission-ai/openspec": "2.2.0"
   },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
   "dsh": {
     "client": {
       "platform": "web",

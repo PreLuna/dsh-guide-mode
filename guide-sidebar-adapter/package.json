@@ -23,6 +23,9 @@
     "test": "node --test test/core.test.mjs test/generated-client.test.mjs",
     "build:check": "node scripts/build.mjs --check"
   },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

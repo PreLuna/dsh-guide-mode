@@ -284,6 +284,97 @@ export function componentStatus({
   return at('ready')
 }
 
+const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/
+
+function parseVersion(text) {
+  if (typeof text !== 'string') return null
+  const match = VERSION.exec(text.trim().split('+')[0])
+  if (match === null) return null
+  return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]), prerelease: match[4] === undefined ? [] : match[4].split('.') }
+}
+
+/** Semver ordering without npm's "prerelease excluded unless named" rule. */
+function compareVersions(left, right) {
+  for (const key of ['major', 'minor', 'patch']) {
+    if (left[key] !== right[key]) return left[key] < right[key] ? -1 : 1
+  }
+  if (left.prerelease.length === 0 || right.prerelease.length === 0) {
+    return left.prerelease.length === right.prerelease.length ? 0 : left.prerelease.length === 0 ? 1 : -1
+  }
+  for (let index = 0; index < Math.max(left.prerelease.length, right.prerelease.length); index += 1) {
+    const leftPart = left.prerelease[index]
+    const rightPart = right.prerelease[index]
+    if (leftPart === undefined) return -1
+    if (rightPart === undefined) return 1
+    const leftNumeric = /^\d+$/.test(leftPart)
+    const rightNumeric = /^\d+$/.test(rightPart)
+    if (leftNumeric && rightNumeric) {
+      if (Number(leftPart) !== Number(rightPart)) return Number(leftPart) < Number(rightPart) ? -1 : 1
+    } else if (leftNumeric !== rightNumeric) {
+      return leftNumeric ? -1 : 1
+    } else if (leftPart !== rightPart) {
+      return leftPart < rightPart ? -1 : 1
+    }
+  }
+  return 0
+}
+
+function comparatorOf(token) {
+  if (token === '*' || token === 'x' || token === 'X') return () => true
+  const match = /^(>=|<=|>|<|=|\^|~)?(.*)$/.exec(token)
+  if (match === null) return null
+  const operator = match[1] ?? '='
+  const target = parseVersion(match[2])
+  if (target === null) return null
+  const atLeast = (minimum) => (actual) => compareVersions(actual, minimum) >= 0
+  const below = (ceiling) => (actual) => compareVersions(actual, ceiling) < 0
+  if (operator === '^') {
+    const ceiling = target.major > 0
+      ? { major: target.major + 1, minor: 0, patch: 0, prerelease: [] }
+      : target.minor > 0
+        ? { major: 0, minor: target.minor + 1, patch: 0, prerelease: [] }
+        : { major: 0, minor: 0, patch: target.patch + 1, prerelease: [] }
+    return (actual) => atLeast(target)(actual) && below(ceiling)(actual)
+  }
+  if (operator === '~') {
+    const ceiling = { major: target.major, minor: target.minor + 1, patch: 0, prerelease: [] }
+    return (actual) => atLeast(target)(actual) && below(ceiling)(actual)
+  }
+  const compare = (actual) => compareVersions(actual, target)
+  if (operator === '>=') return (actual) => compare(actual) >= 0
+  if (operator === '>') return (actual) => compare(actual) > 0
+  if (operator === '<=') return (actual) => compare(actual) <= 0
+  if (operator === '<') return (actual) => compare(actual) < 0
+  return (actual) => compare(actual) === 0
+}
+
+/** Evaluate a semantic-version range, or null when either side is not readable. */function satisfiesRange(version, range) {
+  const actual = parseVersion(version)
+  if (actual === null) return null
+  const alternatives = String(range).split('||').map((value) => value.trim()).filter((value) => value !== '')
+  if (alternatives.length === 0) return null
+  const parsed = []
+  for (const alternative of alternatives) {
+    const comparators = alternative.split(/\s+/).map(comparatorOf)
+    if (comparators.some((comparator) => comparator === null)) return null
+    parsed.push(comparators)
+  }
+  return parsed.some((comparators) => comparators.every((comparator) => comparator(actual)))
+}
+
+/** Whether a value is an exact semantic version or the comparator-range syntax host expectations use. */
+export function isVersionOrRange(value) {
+  if (typeof value !== 'string' || value.trim() === '' || value.trim() !== value) return false
+  return value.split('||').every((alternative) => {
+    const tokens = alternative.trim().split(/\s+/)
+    return tokens.length > 0 && tokens.every((token) => {
+      if (token === '*' || token === 'x' || token === 'X') return true
+      const match = /^(?:>=|<=|>|<|=|\^|~)?(.+)$/.exec(token)
+      return match !== null && parseVersion(match[1]) !== null
+    })
+  })
+}
+
 /** Compare the running host identity with the manager's verified host set. */
 export function hostStatus(actual = {}, expected = {}) {
   const field = (value) => {
@@ -294,10 +385,17 @@ export function hostStatus(actual = {}, expected = {}) {
   const dsh = field(actual.dsh)
   const cordis = field(actual.cordis)
   const betterSidebar = field(actual.betterSidebar)
-  const dshMatch = expected.dsh == null ? null : dsh.version === expected.dsh
+  // Expectations may be exact versions (historical catalogs) or ranges; an
+  // unreadable actual version stays "not checked" instead of a false mismatch.
+  const matches = (version, expectation) => {
+    if (expectation == null || version == null) return null
+    const result = satisfiesRange(version, expectation)
+    return result === null ? version === expectation : result
+  }
+  const dshMatch = matches(dsh.version, expected.dsh)
   const buildMatch = expected.build == null ? null : dsh.commit == null ? null : dsh.commit.startsWith(expected.build)
-  const cordisMatch = expected.cordis == null ? null : cordis.version === expected.cordis
-  const sidebarMatch = expected.betterSidebar == null ? null : betterSidebar.version === expected.betterSidebar
+  const cordisMatch = matches(cordis.version, expected.cordis)
+  const sidebarMatch = matches(betterSidebar.version, expected.betterSidebar)
   const checked = [dshMatch, cordisMatch, sidebarMatch].filter((value) => value !== null)
   const buildChecked = expected.build == null ? [] : [buildMatch === true]
   const verified = checked.length === 0 && buildChecked.length === 0

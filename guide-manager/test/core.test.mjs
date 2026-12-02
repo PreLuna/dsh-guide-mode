@@ -129,6 +129,22 @@ test('host comparison distinguishes version and build drift', () => {
   assert.equal(wrongDsh.dsh.match, false)
 })
 
+test('host expectations accept ranges and leave unknown versions unchecked', () => {
+  const expected = { dsh: '>=0.2.2-rc.5 <0.3.0', cordis: '>=4.1.0 <5.0.0' }
+  const at = hostStatus({ dsh: { version: '0.2.2-rc.5', commit: null }, cordis: '4.1.0' }, expected)
+  assert.equal(at.dsh.match, true)
+  assert.equal(at.verified, true)
+  assert.equal(at.dsh.buildMatch, null)
+
+  assert.equal(hostStatus({ dsh: { version: '0.2.3' }, cordis: '4.9.9' }, expected).verified, true)
+  assert.equal(hostStatus({ dsh: { version: '0.2.2-rc.4' }, cordis: '4.1.0' }, expected).dsh.match, false)
+  assert.equal(hostStatus({ dsh: { version: '0.3.0' }, cordis: '5.0.0' }, expected).verified, false)
+  const unknown = hostStatus({ dsh: { version: '0.2.2-rc.5' }, cordis: null }, expected)
+  assert.equal(unknown.cordis.match, null)
+  assert.equal(unknown.verified, true)
+  assert.equal(hostStatus({ cordis: '4.1.0' }, expected).dsh.match, null)
+})
+
 test('goal edge reports adapter ownership, conflicts and a missing driver', () => {
   const goal = component('goal', 'ready', { rows: [{ enabled: true }] })
   const driver = '@deepseek-ai/dsh-goal-round-driver'

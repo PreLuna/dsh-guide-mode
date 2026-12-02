@@ -24,12 +24,15 @@
   ],
   "peerDependencies": {
     "@local/dsh-guide-shield": "1.2.1",
-    "@deepseek-ai/cordis": "4.0.5",
-    "@deepseek-ai/dsh-scope": "0.2.1-rc.3",
-    "@deepseek-ai/dsh-subagent": "0.2.1-rc.3",
-    "@deepseek-ai/dsh-tool-subagent-control": "0.2.1-rc.3",
-    "@deepseek-ai/dsh-tools": "0.2.1-rc.3",
+    "@deepseek-ai/cordis": ">=4.1.0 <5.0.0",
+    "@deepseek-ai/dsh-scope": ">=0.2.2-rc.5 <0.3.0",
+    "@deepseek-ai/dsh-subagent": ">=0.2.2-rc.5 <0.3.0",
+    "@deepseek-ai/dsh-tool-subagent-control": ">=0.2.2-rc.5 <0.3.0",
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.5 <0.3.0",
     "@local/dsh-guide-admission": "1.2.1"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
   },
   "dsh": {
     "bundle": {

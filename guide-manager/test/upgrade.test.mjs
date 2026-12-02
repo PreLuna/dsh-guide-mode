@@ -222,8 +222,8 @@ test('manager service exposes confirmed upgrade preparation and prevents crossin
   const data = fixture(t)
   const store = new Map([
     ['profileContext', { ...data.state.profile, home: join(data.root, 'home') }],
-    ['clientModules', { release: { version: '0.2.1-rc.3', commit: 'be72761' } }],
-    ['pluginPackages', { packageOf: (name) => name === '@deepseek-ai/cordis' ? { version: '4.0.5' } : undefined }],
+    ['clientModules', { release: { version: '0.2.2-rc.5', commit: 'be72761' } }],
+    ['pluginPackages', { packageOf: (name) => name === '@deepseek-ai/cordis' ? { version: '4.1.0' } : undefined }],
     ['pluginManager', { listPlugins: async () => COMPONENTS.map((item) => ({ moduleName: item.package, enabled: true, entryId: item.key, fiberPhase: 'active' })),
       listBundles: () => COMPONENTS.map((item) => ({ name: item.package, installed: true, enabled: true, version: '1.1.0' })) }],
   ])

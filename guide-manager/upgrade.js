@@ -1,7 +1,7 @@
 /** Trusted version combinations, cold upgrade plans and bounded transaction recovery. */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
-import { COMPONENTS } from './core.js'
+import { COMPONENTS, isVersionOrRange } from './core.js'
 import { cachePath, digest, fingerprint, INSTALL_ORDER, INSTALL_REQUIRES, PROFILE_FILES, profileSnapshot, readJson, writeJson } from './install.js'
 
 const exact = (version) => typeof version === 'string' && /^\d+\.\d+\.\d+$/.test(version)
@@ -26,7 +26,7 @@ export function readUpgradeCatalog(path) {
   for (const combo of catalog.combinations) {
     if (typeof combo.id !== 'string' || !/^[a-z0-9._-]{1,80}$/i.test(combo.id) || ids.has(combo.id)) throw new Error('invalid-combination-id')
     ids.add(combo.id)
-    if (!combo.host || typeof combo.host !== 'object' || !exact(combo.host.cordis) || typeof combo.host.dsh !== 'string') throw new Error('invalid-combination-host')
+    if (!combo.host || typeof combo.host !== 'object' || !isVersionOrRange(combo.host.dsh) || !isVersionOrRange(combo.host.cordis) || !isVersionOrRange(combo.host.betterSidebar)) throw new Error('invalid-combination-host')
     if (Object.keys(combo.versions ?? {}).length !== 6) throw new Error('incomplete-version-combination')
     for (const key of INSTALL_ORDER) {
       const artifact = artifactOf(catalog, key, combo.versions[key])
@@ -65,7 +65,7 @@ export function createUpgradePlan(state, release, targets, expectedHost) {
   if (!choices.length) throw new Error('no-compatible-upgrade-combination')
   const combo = choices[0].combo
   const blockers = []
-  if (state.host?.dsh?.match !== true || state.host?.cordis?.match !== true || state.host?.artifacts?.verified === false) blockers.push('unsupported-upgrade-host')
+  if (state.host?.dsh?.match === false || state.host?.cordis?.match === false || state.host?.artifacts?.verified === false) blockers.push('unsupported-upgrade-host')
   if (state.pending?.present || state.pending?.error) blockers.push('cold-toggle-pending')
   const entries = INSTALL_ORDER.filter((key) => installed.some((item) => item.key === key)).map((key) => {
     const component = installed.find((item) => item.key === key)

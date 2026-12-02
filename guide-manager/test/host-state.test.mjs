@@ -41,8 +41,8 @@ function fixture() {
   }
   writeJson(join(install, 'package.json'), {
     name: '@deepseek-ai/dsh-desktop-runtime',
-    version: '0.2.1-rc.3',
-    dependencies: { '@deepseek-ai/cordis': '4.0.5' },
+    version: '0.2.2-rc.5',
+    dependencies: { '@deepseek-ai/cordis': '4.1.0' },
   })
   return { root, home, profile, install }
 }
@@ -58,11 +58,11 @@ function makeCtx(data, { manager = true, bundles, rows, services = {}, setPlugin
   })
   store.set('webServer', { register() {} })
   store.set('connection', { requestRejection() {} })
-  store.set('clientModules', { release: { version: '0.2.1-rc.3', commit: 'be72761ee1a6736ebcdf4f3739363b083ae53c98' } })
+  store.set('clientModules', { release: { version: '0.2.2-rc.5', commit: 'be72761ee1a6736ebcdf4f3739363b083ae53c98' } })
   store.set('pluginPackages', {
     packageOf(name) {
-      if (name === '@deepseek-ai/cordis') return { version: '4.0.5' }
-      if (name === 'dsh-better-sidebar') return { version: '0.28.2' }
+      if (name === '@deepseek-ai/cordis') return { version: '4.1.0' }
+      if (name === 'dsh-better-sidebar') return { version: '0.33.0' }
       if (PACKAGES.includes(name)) return { version: declaredVersion(name), manifestPath: join(data.profile, 'node_modules', ...name.split('/'), 'package.json') }
       return undefined
     },

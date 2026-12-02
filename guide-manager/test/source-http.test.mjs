@@ -69,8 +69,8 @@ test('source HTTP uses async tasks, guarded payloads and the existing offline st
     let route
     const store = new Map([
       ['profileContext', { dir: profile, name: 'source-http', home: root, installAnchor: join(root, 'install.json') }],
-      ['clientModules', { release: { version: '0.2.1-rc.3', commit: 'be72761' } }],
-      ['pluginPackages', { packageOf(name) { return name === '@deepseek-ai/cordis' ? { version: '4.0.5' } : undefined } }],
+      ['clientModules', { release: { version: '0.2.2-rc.5', commit: 'be72761' } }],
+      ['pluginPackages', { packageOf(name) { return name === '@deepseek-ai/cordis' ? { version: '4.1.0' } : undefined } }],
       ['pluginManager', { listPlugins: async () => [], listBundles: () => [] }],
       ['webServer', { register(options) { route = options; return () => {} } }],
       ['connection', { requestRejection: () => reject ? 403 : undefined }],
