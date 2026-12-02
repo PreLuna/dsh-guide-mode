@@ -1,6 +1,6 @@
 /** Host-owned settlement protection. Panel/provider HMR does not own this fiber. */
 import { createIdentity } from './identity.js'
-import { createShield, createSettlementPredicate } from './shield.js'
+import { createShield, createSettlementPredicate, probeAgentMethods } from './shield.js'
 
 export const name = 'guide-settlement-shield'
 export const inject = ['agents', 'sessions']
@@ -14,6 +14,22 @@ export function apply(ctx, config = {}, foldDescriptor, proof = {supported:true}
   if (proof.supported!==true || typeof foldDescriptor !== 'function' || missing.length) {
     ctx.provide('guideSettlementShield',{shieldParent(){},rememberChild(){},getState:()=>({mode:'unsupported',reason:proof.reason??'missing-shield-contract',missing,inject:false,coreUpdate:'cold-restart'})})
     return
+  }
+  // The settlement methods are probed per parent at `shieldParent()`: a parent
+  // Aggregate that lacks one is reported as `partial` with a warning, so the
+  // state never claims coverage it does not have. This startup line only makes
+  // the probe visible in the Host log when there is something to probe.
+  try {
+    const sampled = (service(ctx, 'agents')?.list?.() ?? []).map(probeAgentMethods)
+    if (sampled.length > 0) {
+      const missingMethods = [...new Set(sampled.flatMap(entry => entry.missing))]
+      if (missingMethods.length > 0) ctx.logger?.warn?.(`guide-shield: parent Agents expose no ${missingMethods.join(',')}; settlement shielding stays partial`)
+    } else {
+      ctx.logger?.info?.('guide-shield: no live Agent to probe settlement methods')
+    }
+  } catch {
+    // A listing failure is not a reason to refuse the shield; each parent is
+    // probed again when it is wrapped.
   }
   const identity = createIdentity({
     sessions: { get: id => service(ctx, 'sessions')?.get?.(id) },

@@ -40,35 +40,43 @@ assert.equal(typeof identity.isGuideId, 'function')
 assert.equal(await identity.isGuideId('guide-1'), true)
 assert.equal(await identity.isGuideId('worker-1'), false)
 
-const listModule = {}
-const listRuntime = { fibers: [{ ctx: { scope: undefined } }] }
 const definition = {
   name: 'list_agents',
   execute: async () => [
-    { kind: 'child', id: 'guide-1', label: '指导: contract', status: 'running' },
-    { kind: 'child', id: 'worker-1', label: 'work', status: 'running' },
+    { name: 'lead', status: 'running' },
+    { name: 'guide-1', status: 'running', description: '指导: contract' },
+    { name: 'worker-1', status: 'running', description: 'work' },
   ],
   output: { schema: { type: 'array' }, render: () => [] },
 }
 const tools = {
   items: new Map([['list_agents', definition]]),
-  register(def) { this.items.set(def.name, def); return () => {} },
   get(name) { return this.items.get(name) },
+  guard() { return () => {} },
 }
-tools.layers = { global: { tools: tools.items }, peek: () => undefined }
-const agents = { list: () => [] }
+const agents = {
+  get(id) {
+    const live = sessions.get(id)
+    return live === undefined ? undefined : { id, session: live }
+  },
+}
+const subagents = {
+  rootOf: () => ({ id: 'root-1' }),
+  listDescendants: async () => [{ id: 'guide-1', path: 'guide-1' }, { id: 'worker-1', path: 'worker-1' }],
+  namesOf: (agent) => ({ self: agent.id, parent: 'parent-1' }),
+  resolveName: async (_caller, name) => name,
+}
 const ctx = {
-  registry: { get: module => module === listModule ? listRuntime : undefined },
+  get: (key) => ({ tools, agents, subagents })[key],
   on: () => () => {},
 }
-const source = { listModule, controlModule: {}, scopeOf: value => value?.scope }
 
-const projection = createModelProjection({ identity, source, tools, agents })
+const projection = createModelProjection({ identity })
 const dispose = projection.start(ctx)
 assert.equal(projection.getState().mode, 'active')
-const output = await definition.execute({ scope: 'children' }, { agent: { id: 'parent-1' } })
-assert.deepEqual(output.map(entry => entry.id), ['worker-1'],
-  'the real identity reader must drive the B\u2032 list wrapper')
+const output = await definition.execute({}, { agent: { id: 'parent-1' }, signal: new AbortController().signal })
+assert.deepEqual(output.map((entry) => entry.name), ['lead', 'worker-1'],
+  'the real identity reader must drive the list wrapper')
 dispose()
 
 console.log('guide-panel identity/projection contract: all checks passed')

@@ -60,12 +60,20 @@ const parent = {
 const services = {
   webServer: { register: (route) => { services.route = route; return () => {} } },
   connection: { requestRejection: (req) => (req.headers['x-bad'] === '1' ? 403 : undefined) },
-  agents: { get: (id) => (id === 'session-a' ? parent : undefined), list: () => [parent] },
+  agents: {
+    get: (id) => (id === 'session-a' ? parent : members.get(id)?.agent),
+    list: () => [parent, ...[...members.values()].map((member) => member.agent)],
+  },
   subagents: {
     registerProvider: (value) => {
       registeredProvider = value
       return () => {}
     },
+    config: { maxActiveSubagents: { get: () => nativeCapacity } },
+    rootOf: () => ({ id: 'root-session' }),
+    listDescendants: async () => [...members.values()].map((member) => member.entry),
+    namesOf: (agent) => ({ self: agent.id, parent: 'root-session' }),
+    resolveName: async (_caller, name) => name,
     startActivation: async (spec) => {
       calls.push(spec)
       return { childId: 'session-child-1', messageId: 'message-1', result: Promise.resolve({}) }
@@ -82,21 +90,27 @@ const ctx = {
 }
 
 let nativeCapacity = 8
-const manager = { resident: new Map(), rootPools: new WeakMap(), materializations: new Set(),
-  maxActiveSubagents: () => nativeCapacity, assertAdmitting() {}, assertLiveParent() {}, materialize() { return Promise.resolve() } }
-const methodHash = createHash('sha256').update(manager.materialize.toString().trim()).digest('hex')
+const members = new Map()
 class SubagentError extends Error { constructor(message, code) { super(message); this.code = code } }
+function memberSession(provider) {
+  return {
+    header: { origin: 'subagent' }, inheritedEventCount: 0,
+    snapshotEvents: () => [{ type: 'subagent/descriptor', data: { mode: 'continuable', provider } }],
+  }
+}
 function capacityService(capacity = 8, reserve = 2, maxGuides = 4, used = 0, guides = 0) {
   services.guideAdmission?.dispose()
-  nativeCapacity = capacity; manager.resident.clear()
-  manager.rootPools.set(parent, { slots: new Set(Array.from({ length: used }, () => Symbol())) })
-  for (let i = 0; i < guides; i++) manager.resident.set(`g-${i}`, { kind: 'local', childId: `g-${i}`, handle: { agent: { session: {
-    header: { origin: 'subagent' }, inheritedEventCount: 0,
-    snapshotEvents: () => [{ type: 'subagent/descriptor', data: { mode: 'continuable', provider: 'guide-fork' } }],
-  } } } })
+  nativeCapacity = capacity
+  members.clear()
+  for (let i = 0; i < used; i++) {
+    members.set(`w-${i}`, { entry: { id: `w-${i}`, path: `w-${i}`, mode: 'continuable' }, agent: { id: `w-${i}`, session: memberSession('spawn') } })
+  }
+  for (let i = 0; i < guides; i++) {
+    members.set(`g-${i}`, { entry: { id: `g-${i}`, path: `g-${i}`, mode: 'continuable' }, agent: { id: `g-${i}`, session: memberSession('guide-fork') } })
+  }
   services.guideAdmission = createAdmission({ agents: services.agents, foldDescriptor: events => events[0]?.data,
-    SubagentError, methodHash, reserve, maxGuides })
-  services.guideAdmission.bind(manager)
+    SubagentError, reserve, maxGuides })
+  services.guideAdmission.bind(services.subagents)
 }
 services.sessions = { get() {} }
 services.sessionQuery = { async observeSession() { return undefined } }

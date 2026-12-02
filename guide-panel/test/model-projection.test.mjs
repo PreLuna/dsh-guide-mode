@@ -1,120 +1,107 @@
 /**
- * O6 B' projection tests: registration-time definition decoration, state, and
- * wrapper ownership. The real registration/source probe lives under evidence;
- * this test supplies a minimal tools/registry fake so the decision logic and
- * lifecycle stay deterministic.
+ * O6 projection tests for the public-API implementation.
+ *
+ * The reviewed build decorated definitions at `tools.register` time and keyed
+ * them to first-party module identities. This build finds definitions through
+ * `tools.get(name)`, filters `list_agents` rows through `subagents` data, and
+ * refuses control targets through `tools.guard` plus a thin async wrapper.
  *
  *   node guide-panel/test/model-projection.test.mjs
  */
 import assert from 'node:assert'
-import { filterGuidanceEntries, createModelProjection, CONTROL_DENY_REASON } from '../model-projection.js'
+import { createModelProjection, filterGuidanceRows, CONTROL_DENY_REASON } from '../model-projection.js'
 
-const guide = { kind: 'child', id: 'guide-1', label: '指导: G', status: 'running' }
-const guideChild = { kind: 'child', id: 'guide-child-1', parent: 'guide-1', depth: 2, label: 'work', status: 'running' }
-const worker = { kind: 'child', id: 'worker-1', parent: 'root', depth: 1, label: 'work', status: 'running' }
-const workerChild = { kind: 'child', id: 'worker-child-1', parent: 'worker-1', depth: 2, label: 'work', status: 'running' }
-const guideDiag = { kind: 'diagnostic', id: 'guide-diag-1', parent: 'guide-1', depth: 2, reason: 'unavailable' }
+const identity = { isGuideId: async (id, { signal } = {}) => signal?.aborted ? undefined : id === 'guide-1' }
 
-const isGuideId = async id => id === 'guide-1'
-const parents = {
-  'guide-1': 'parent-1',
-  'guide-child-1': 'guide-1',
-  'worker-1': 'parent-1',
-  'worker-child-1': 'worker-1',
-  'parent-1': 'root-1',
-}
-const parentOf = async id => parents[id]
+const GUIDE = { id: 'guide-1', path: 'guide-1', mode: 'continuable' }
+const GUIDE_CHILD = { id: 'guide-child-1', path: 'guide-1/helper', mode: 'continuable' }
+const WORKER = { id: 'worker-1', path: 'worker-1', mode: 'continuable' }
 
-// ── pure filter ────────────────────────────────────────────────────────────
-{
-  const input = [guide, worker, guideDiag]
-  const output = await filterGuidanceEntries(input, 'children', isGuideId)
-  assert.deepEqual(output.map(entry => entry.id), ['worker-1', 'guide-diag-1'])
-  assert.equal(input.length, 3, 'the input array is not mutated')
-}
-{
-  const input = [guide, guideChild, guideDiag, worker, workerChild]
-  const output = await filterGuidanceEntries(input, 'descendants', isGuideId)
-  assert.deepEqual(output.map(entry => entry.id), ['worker-1', 'worker-child-1'])
-}
-{
-  const unknown = async () => undefined
-  assert.deepEqual((await filterGuidanceEntries([guide, worker], 'children', unknown)).map(entry => entry.id),
-    ['guide-1', 'worker-1'])
-  const throwing = async () => { throw new Error('classification failed') }
-  assert.deepEqual((await filterGuidanceEntries([guide, worker], 'children', throwing)).map(entry => entry.id),
-    ['guide-1', 'worker-1'])
-}
-assert.equal(await filterGuidanceEntries(undefined, 'children', isGuideId), undefined)
-assert.deepEqual(await filterGuidanceEntries([guide], 'children', undefined), [guide])
-
-// ── fake Host ──────────────────────────────────────────────────────────────
 function definition(name, execute) {
   return { name, execute, output: { schema: { type: 'array' }, render: () => [] } }
 }
 
-function environment({ defs = {}, fibers = true } = {}) {
-  const listModule = { name: 'list-module' }
-  const controlModule = { name: 'control-module' }
-  const listRuntime = { fibers: fibers ? [{ ctx: { scope: undefined } }] : [] }
-  const controlRuntime = { fibers: fibers ? [{ ctx: { scope: undefined } }] : [] }
-  const listeners = new Map()
-  const disposers = []
+function environment({ defs = {}, members = [GUIDE, WORKER], identityValue = identity, withGuard = true } = {}) {
   const items = new Map(Object.entries(defs))
-  const tools = {
-    items,
-    layers: { global: { tools: items }, peek: () => undefined },
-    register(def) {
-      this.items.set(def.name, def)
-      const dispose = () => { this.items.delete(def.name) }
-      disposers.push(dispose)
-      return dispose
-    },
-    get(name, scope) {
-      return this.items.get(name)
+  const guards = []
+  const listeners = new Map()
+  const agents = {
+    get(id) {
+      if (id === 'parent-1' || id === 'guide-1' || id === 'worker-1' || id === 'guide-child-1') return { id }
+      return undefined
     },
   }
-  const agents = { list: () => [{ id: 'parent-1' }] }
+  const subagents = {
+    rootOf: () => ({ id: 'root-1' }),
+    listDescendants: async () => members,
+    namesOf: (agent) => ({ self: agent.id === 'guide-1' ? 'guide-1' : agent.id, parent: 'parent-1' }),
+    resolveName: async (_caller, name) => name === 'guide-1' || name === 'guide' ? 'guide-1' : name,
+  }
+  const tools = {
+    get: (name) => items.get(name),
+  }
+  if (withGuard) {
+    tools.guard = (guard) => {
+      guards.push(guard)
+      return () => {
+        const index = guards.indexOf(guard)
+        if (index >= 0) guards.splice(index, 1)
+      }
+    }
+  }
   const ctx = {
-    registry: {
-      get(module) {
-        if (module === listModule) return listRuntime
-        if (module === controlModule) return controlRuntime
-        return undefined
-      },
-    },
+    get: (key) => ({ tools, agents, subagents })[key],
     on(name, listener) {
       listeners.set(name, listener)
-      return () => { listeners.delete(name) }
+      return () => listeners.delete(name)
     },
   }
-  const source = {
-    listModule,
-    controlModule,
-    scopeOf: value => value?.scope,
-  }
   return {
-    tools, agents, ctx, source, listRuntime, controlRuntime, listModule, controlModule, items, listeners, disposers,
+    tools, agents, subagents, ctx, items, guards,
+    fireChange: () => listeners.get('tools/change')?.(),
+    create: (options = {}) => createModelProjection({ identity: identityValue, ...options }),
   }
 }
 
-function projectionFor(env, options = {}) {
-  return createModelProjection({
-    identity: { isGuideId, parentOf },
-    source: env.source,
-    tools: env.tools,
-    agents: env.agents,
-    ...options,
+const execFor = (id = 'parent-1') => ({ agent: { id }, signal: new AbortController().signal })
+
+// ── pure row filter ────────────────────────────────────────────────────────
+{
+  const rows = [{ name: 'lead' }, { name: 'guide-1' }, { name: 'worker-1' }, { name: 'guide-1/helper' }, { name: 'x' }]
+  const filtered = await filterGuidanceRows({
+    rows, caller: { id: 'parent-1' }, subagents: environment().subagents, identity,
   })
+  assert.deepEqual(filtered.rows.map((row) => row.name), ['lead', 'worker-1', 'x'])
+  assert.equal(rows.length, 5, 'the input array is not mutated')
+  assert.deepEqual([...filtered.hidden.ids], ['guide-1'])
+}
+{
+  const unknown = { isGuideId: async () => undefined }
+  const env = environment({ members: [GUIDE, WORKER], identityValue: unknown })
+  const rows = [{ name: 'guide-1' }, { name: 'worker-1' }]
+  const filtered = await filterGuidanceRows({ rows, caller: { id: 'parent-1' }, subagents: env.subagents, identity: unknown })
+  assert.equal(filtered.rows.length, 2, 'unknown identity is kept')
+}
+{
+  const throwing = { isGuideId: async () => { throw new Error('boom') } }
+  const env = environment()
+  const rows = [{ name: 'guide-1' }]
+  const filtered = await filterGuidanceRows({ rows, caller: { id: 'parent-1' }, subagents: env.subagents, identity: throwing })
+  assert.equal(filtered.rows.length, 1)
+}
+{
+  const env = environment()
+  const filtered = await filterGuidanceRows({ rows: [{ name: 'lead' }], caller: { id: 'parent-1' }, subagents: { ...env.subagents, listDescendants: async () => { throw new Error('no catalog') } }, identity })
+  assert.equal(filtered.rows.length, 1, 'a failed catalog read keeps the original rows')
 }
 
-// ── active: all three definitions wrapped and enforced ────────────────────
+// ── active: list filtered, controls refused ───────────────────────────────
 {
   let sends = 0
   let stops = 0
   const env = environment({
     defs: {
-      list_agents: definition('list_agents', async () => [guide, worker]),
+      list_agents: definition('list_agents', async () => [{ name: 'lead' }, { name: 'guide-1' }, { name: 'worker-1' }]),
       send_message: definition('send_message', async () => { sends += 1; return { messageId: 'm1' } }),
       interrupt_agent: definition('interrupt_agent', async () => { stops += 1; return { accepted: true } }),
     },
@@ -122,201 +109,131 @@ function projectionFor(env, options = {}) {
   const listDef = env.items.get('list_agents')
   const sendDef = env.items.get('send_message')
   const interruptDef = env.items.get('interrupt_agent')
-  const originalList = listDef.execute
-  const projection = projectionFor(env)
+  const originals = { list: listDef.execute, send: sendDef.execute, interrupt: interruptDef.execute }
+  const projection = env.create()
   assert.equal(projection.getState().mode, 'pending')
   const dispose = projection.start(env.ctx)
   assert.equal(projection.getState().mode, 'active')
-  assert.equal(projection.getState().scanRevision, 1)
-  assert.equal(projection.getState().tools.list_agents.wrappedDefinitions, 1)
-  assert.equal(projection.getState().tools.send_message.wrappedDefinitions, 1)
-  assert.equal(projection.getState().tools.interrupt_agent.wrappedDefinitions, 1)
-  assert.notEqual(listDef.execute, originalList)
+  assert.equal(env.guards.length, 1)
+  assert.notEqual(listDef.execute, originals.list)
 
-  const exec = { agent: { id: 'parent-1' }, signal: new AbortController().signal }
-  assert.deepEqual((await listDef.execute({ scope: 'children' }, exec)).map(entry => entry.id), ['worker-1'])
-  await assert.rejects(sendDef.execute({ agent_id: 'guide-1', message: 'x' }, exec), new RegExp(CONTROL_DENY_REASON))
-  assert.equal(sends, 0, 'the denied send never reached the original body')
-  assert.deepEqual(await sendDef.execute({ agent_id: 'worker-1', message: 'x' }, exec), { messageId: 'm1' })
+  const exec = execFor()
+  assert.deepEqual((await listDef.execute({}, exec)).map((row) => row.name), ['lead', 'worker-1'])
+
+  await assert.rejects(sendDef.execute({ agent: 'guide-1', message: 'x' }, exec), new RegExp(CONTROL_DENY_REASON))
+  assert.equal(sends, 0, 'the refused send never reached the original body')
+  assert.deepEqual(await sendDef.execute({ agent: 'worker-1', message: 'x' }, exec), { messageId: 'm1' })
   assert.equal(sends, 1)
-  await assert.rejects(interruptDef.execute({ agent_id: 'guide-child-1' }, exec), new RegExp(CONTROL_DENY_REASON))
+  await assert.rejects(interruptDef.execute({ agent: 'guide-1' }, exec), new RegExp(CONTROL_DENY_REASON))
   assert.equal(stops, 0)
-  assert.deepEqual(await interruptDef.execute({ agent_id: 'worker-1' }, exec), { accepted: true })
+  assert.deepEqual(await interruptDef.execute({ agent: 'worker-1' }, exec), { accepted: true })
   assert.equal(stops, 1)
 
-  // Guide child -> guide parent is reporting, not control of a guidance branch.
-  assert.deepEqual(await sendDef.execute({ agent_id: 'parent-1', message: 'report' },
-    { agent: { id: 'guide-1' }, signal: new AbortController().signal }), { messageId: 'm1' })
-  assert.equal(sends, 2)
+  // The synchronous guard knows the guide after the list call classified it.
+  const denial = env.guards[0]({ name: 'send_message', arguments: { agent: 'guide-1' }, agent: { id: 'parent-1' } })
+  assert.equal(denial.reason, CONTROL_DENY_REASON)
+  assert.equal(env.guards[0]({ name: 'send_message', arguments: { agent: 'worker-1' }, agent: { id: 'parent-1' } }), undefined)
+  assert.equal(env.guards[0]({ name: 'wait_agent', arguments: { agent: 'guide-1' }, agent: { id: 'parent-1' } }), undefined)
 
   dispose()
   assert.equal(projection.getState().mode, 'unsupported')
   assert.equal(projection.getState().reason, 'stopped')
-  assert.equal(env.tools.register.name, 'register', 'the original register method is restored')
-  assert.equal(listDef.execute, originalList)
+  assert.equal(env.guards.length, 0, 'the guard disposer ran')
+  assert.equal(listDef.execute, originals.list)
+  assert.equal(sendDef.execute, originals.send)
+  assert.equal(interruptDef.execute, originals.interrupt)
 }
 
-// ── idle: no visible target tools ─────────────────────────────────────────
+// ── idle: no target tools ─────────────────────────────────────────────────
 {
   const env = environment()
-  const projection = projectionFor(env)
+  const projection = env.create()
   const dispose = projection.start(env.ctx)
   assert.equal(projection.getState().mode, 'idle')
   assert.equal(projection.getState().reason, 'no-target-tools')
-  assert.equal(projection.getState().tools.list_agents.notExposed, true)
-  assert.equal(projection.getState().tools.send_message.notExposed, true)
+  assert.equal(projection.getState().tools.list_agents.reason, 'not-exposed')
   dispose()
 }
 
-// ── partial: visible definition with no verified source ───────────────────
+// ── off: nothing installs ─────────────────────────────────────────────────
 {
-  const env = environment({ defs: { list_agents: definition('list_agents', async () => [guide]) }, fibers: false })
+  const env = environment({ defs: { list_agents: definition('list_agents', async () => []) } })
   const listDef = env.items.get('list_agents')
   const original = listDef.execute
-  const projection = projectionFor(env)
-  const dispose = projection.start(env.ctx)
-  assert.equal(projection.getState().mode, 'partial')
-  assert.equal(projection.getState().tools.list_agents.unsupportedDefinitions, 1)
-  assert.equal(listDef.execute, original, 'unknown definitions are never wrapped')
-  dispose()
-}
-
-// ── off: no observer, no tools mutation ───────────────────────────────────
-{
-  const env = environment({ defs: { list_agents: definition('list_agents', async () => [guide]) } })
-  const listDef = env.items.get('list_agents')
-  const original = listDef.execute
-  const projection = projectionFor(env, { hideGuidance: false })
+  const projection = env.create({ hideGuidance: false, blockControl: false })
   const dispose = projection.start(env.ctx)
   assert.equal(projection.getState().mode, 'off')
-  assert.equal(projection.getState().reason, 'disabled')
   assert.equal(listDef.execute, original)
+  assert.equal(env.guards.length, 0)
   dispose()
 }
 
-// ── blockControl=false: list only; controls retain the original body ──────
+// ── blockControl=false: list only ─────────────────────────────────────────
 {
   let sends = 0
   const env = environment({
     defs: {
-      list_agents: definition('list_agents', async () => [guide, worker]),
+      list_agents: definition('list_agents', async () => [{ name: 'guide-1' }, { name: 'worker-1' }]),
       send_message: definition('send_message', async () => { sends += 1; return { messageId: 'm1' } }),
     },
   })
   const sendDef = env.items.get('send_message')
-  const projection = projectionFor(env, { blockControl: false })
+  const projection = env.create({ blockControl: false })
   const dispose = projection.start(env.ctx)
-  assert.equal(projection.getState().blockControl, false)
+  assert.equal(env.guards.length, 0)
   assert.equal(projection.getState().tools.send_message.enabled, false)
-  assert.equal(projection.getState().tools.send_message.wrappedDefinitions, 0)
-  assert.deepEqual(await sendDef.execute({ agent_id: 'guide-1' }, { agent: { id: 'parent-1' } }),
-    { messageId: 'm1' })
+  assert.deepEqual(await sendDef.execute({ agent: 'guide-1' }, execFor()), { messageId: 'm1' })
   assert.equal(sends, 1)
   dispose()
 }
 
-// ── cancellation: no original side effect; schema-valid sentinels ─────────
+// ── unsupported: no public guard seam ─────────────────────────────────────
 {
-  let sends = 0
-  let listCalls = 0
-  const env = environment({
-    defs: {
-      list_agents: definition('list_agents', async () => { listCalls += 1; return [guide] }),
-      send_message: definition('send_message', async () => { sends += 1; return { messageId: 'm1' } }),
-    },
-  })
+  const env = environment({ defs: { list_agents: definition('list_agents', async () => []) }, withGuard: false })
   const listDef = env.items.get('list_agents')
-  const sendDef = env.items.get('send_message')
-  const projection = projectionFor(env)
+  const original = listDef.execute
+  const projection = env.create()
   const dispose = projection.start(env.ctx)
-  const aborted = new AbortController()
-  aborted.abort()
-  assert.deepEqual(await listDef.execute({ scope: 'children' }, { agent: { id: 'parent-1' }, signal: aborted.signal }), [])
-  assert.equal(listCalls, 0, 'an already-aborted list call does not execute the body')
-  assert.deepEqual(await sendDef.execute({ agent_id: 'guide-1' }, { agent: { id: 'parent-1' }, signal: aborted.signal }),
-    { messageId: '' })
-  assert.equal(sends, 0, 'an already-aborted control call does not execute the body')
+  assert.equal(projection.getState().mode, 'unsupported')
+  assert.equal(projection.getState().reason, 'tools-guard-unavailable')
+  assert.equal(listDef.execute, original)
   dispose()
 }
 
-// ── registration observer: decorates before the original register call ────
+// ── unsupported: missing identity contract ────────────────────────────────
 {
   const env = environment()
-  const projection = projectionFor(env)
-  const dispose = projection.start(env.ctx)
-  assert.equal(projection.getState().mode, 'idle')
-  const fresh = definition('list_agents', async () => [guide, worker])
-  const originalFresh = fresh.execute
-  env.tools.ctx = { fiber: { runtime: env.listRuntime } }
-  const registered = env.tools.register(fresh)
-  assert.equal(typeof registered, 'function')
-  assert.notEqual(fresh.execute, originalFresh)
-  await new Promise(resolve => setTimeout(resolve, 0))
-  assert.equal(projection.getState().mode, 'active')
-  assert.equal(env.items.get('list_agents'), fresh)
-  assert.deepEqual((await fresh.execute({ scope: 'children' }, { agent: { id: 'parent-1' } })).map(entry => entry.id),
-    ['worker-1'])
-  dispose()
-  assert.equal(fresh.execute, originalFresh)
-}
-
-// ── unknown registrant is reported partial, not silently wrapped ──────────
-{
-  const env = environment()
-  const projection = projectionFor(env)
-  const dispose = projection.start(env.ctx)
-  const fresh = definition('list_agents', async () => [guide])
-  const originalFresh = fresh.execute
-  env.tools.ctx = { fiber: { runtime: { name: 'third-party' } } }
-  env.tools.register(fresh)
-  await new Promise(resolve => setTimeout(resolve, 0))
-  assert.equal(projection.getState().mode, 'partial')
-  assert.equal(projection.getState().tools.list_agents.unsupportedDefinitions, 1)
-  assert.equal(fresh.execute, originalFresh)
-  dispose()
-}
-
-// ── missing identity contract is explicit and installs nothing ────────────
-{
-  const env = environment()
-  const projection = createModelProjection({ identity: {}, source: env.source, tools: env.tools, agents: env.agents })
+  const projection = createModelProjection({ identity: {} })
   const dispose = projection.start(env.ctx)
   assert.equal(projection.getState().mode, 'unsupported')
   assert.equal(projection.getState().reason, 'identity-contract')
-  assert.equal(env.tools.register.name, 'register')
   dispose()
 }
 
-// Missing lifetime/source contracts fail explicitly before installing anything.
-for (const change of [
-  env => { delete env.tools.layers },
-  env => { env.source.scopeOf = undefined },
-]) {
-  const env = environment({ defs: { list_agents: definition('list_agents', async () => [guide]) } })
-  change(env)
-  const original = env.items.get('list_agents').execute
-  const projection = projectionFor(env)
+// ── tools/change re-decorates a replacement definition ────────────────────
+{
+  const env = environment()
+  const projection = env.create()
   const dispose = projection.start(env.ctx)
-  assert.equal(projection.getState().mode, 'unsupported')
-  assert.equal(env.items.get('list_agents').execute, original)
-  assert.equal(env.tools.register.name, 'register')
+  assert.equal(projection.getState().mode, 'idle')
+  const fresh = definition('list_agents', async () => [{ name: 'guide-1' }, { name: 'worker-1' }])
+  env.items.set('list_agents', fresh)
+  env.fireChange()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(projection.getState().mode, 'active')
+  assert.deepEqual((await fresh.execute({}, execFor())).map((row) => row.name), ['worker-1'])
   dispose()
 }
+
+// ── frozen definition stays unsupported, not silently trusted ─────────────
 {
-  const env = environment({ defs: { list_agents: Object.freeze(definition('list_agents', async () => [guide])) } })
-  const projection = projectionFor(env)
+  const frozen = Object.freeze(definition('list_agents', async () => []))
+  const env = environment({ defs: { list_agents: frozen } })
+  const projection = env.create()
   const dispose = projection.start(env.ctx)
   assert.equal(projection.getState().mode, 'partial')
   assert.equal(projection.getState().tools.list_agents.reason, 'unsupported-shape')
   dispose()
-}
-{
-  const env = environment()
-  const projection = projectionFor(env, { sourceError: new Error('source hash mismatch') })
-  projection.start(env.ctx)
-  assert.equal(projection.getState().mode, 'unsupported')
-  assert.match(projection.getState().reason, /hash mismatch/)
-  assert.equal(env.tools.register.name, 'register')
 }
 
 console.log('guide-panel model projection: all checks passed')

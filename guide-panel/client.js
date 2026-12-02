@@ -1275,6 +1275,8 @@ window.__ModuleLoader__.load({
             cleanups.push(host.sidebarRightTabs.register({
               id: PANEL_TAB_ID,
               kind: PANEL_KIND,
+              // Extension band: our kind never shadows a built-in tab type.
+              priority: 'extension',
               title: () => host.locale.bind(NS)('title'),
               guide: [{
                 id: PANEL_TAB_ID,

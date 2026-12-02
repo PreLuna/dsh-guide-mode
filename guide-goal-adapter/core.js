@@ -1,12 +1,4 @@
-import { createHash } from 'node:crypto'
-
 export const PROVIDER = 'guide-fork'
-export const DRIVER_HASH = '255483fbf86bed0dac5f641d89684de1933695e2c034475b2fa3953ec7f1ff92'
-export const JOIN_HASH = '4998abd8041b70b418feee9fa8e8caa96f1696601b40ddf97e1dadf9348b539b'
-
-export function functionHash(fn) {
-  return createHash('sha256').update(Function.prototype.toString.call(fn).replace(/\r\n/g, '\n').trim()).digest('hex')
-}
 
 /** The establishing child-owned descriptor wins, matching coldResume(). */
 export function providerFromObservation(observation, session, foldDescriptor) {
@@ -92,49 +84,68 @@ export function assertSingleDriver(ctx) {
   }
 }
 
+/**
+ * Public-API join facade.
+ *
+ * The old adapter proxied the private subagent manager to hide guide
+ * activations from `waitForChildren`. 0.2.2 removed that method; the public
+ * `subagents.waitForTreeWork(root)` joins the whole tree instead. A guidance
+ * conversation is a long-lived member, so joining it as task work would stall
+ * goal rounds. This facade keeps the guide's own identity but lets the goal
+ * driver skip a tree whose only running work is guidance: it samples the tree
+ * through `listDescendants` + the live Agent status and delegates to the
+ * native join only when at least one non-guide member is actually running.
+ */
 export function createSubagentsFacade(ctx, identify, status, signal, enabled) {
   const methods = new Map()
   function upstream() { return ctx.get('subagents') }
-  const waitForChildren = async parent => {
+  const waitForTreeWork = async root => {
     const service = upstream()
     if (service === undefined) return false
-    const native = () => service.waitForChildren(parent)
-    const manager = service.manager
-    let supported = false
-    try {
-      supported = enabled && manager?.resident instanceof Map && manager.materializations instanceof Set
-        && typeof manager.waitForChildren === 'function' && functionHash(manager.waitForChildren) === JOIN_HASH
-    } catch { /* Preserve native semantics when the private shape cannot be inspected. */ }
-    if (!supported) {
-      status.set('native', enabled ? 'unsupported-manager' : 'unsupported-driver')
-      return native()
+    if (!enabled) {
+      status.set('native', 'unsupported-driver')
+      return typeof service.waitForTreeWork === 'function' ? service.waitForTreeWork(root) : false
     }
-    if (typeof ctx.get('sessionQuery')?.observeSession !== 'function') {
+    if (typeof service.waitForTreeWork !== 'function' || typeof service.listDescendants !== 'function') {
+      status.set('native', 'unsupported-join-contract')
+      return typeof service.waitForTreeWork === 'function' ? service.waitForTreeWork(root) : false
+    }
+    if (typeof ctx.get('agents')?.get !== 'function' || typeof ctx.get('sessionQuery')?.observeSession !== 'function') {
       status.set('native', 'session-query-unavailable')
-      return native()
+      return service.waitForTreeWork(root)
+    }
+    let members
+    try {
+      members = await service.listDescendants(root?.id, signal)
+    } catch {
+      status.set('native', 'join-unavailable')
+      return service.waitForTreeWork(root)
+    }
+    if (signal.aborted) return false
+    const agents = ctx.get('agents')
+    let running = 0
+    let unknown = 0
+    for (const member of Array.isArray(members) ? members : []) {
+      if (member?.mode === 'external') { running += 1; continue }
+      const agent = agents?.get?.(member?.id)
+      if (agent?.status !== 'running') continue
+      const provider = await identify(agent)
+      if (signal.aborted) return false
+      if (provider === undefined) unknown += 1
+      if (provider !== PROVIDER) running += 1
+    }
+    if (signal.aborted) return false
+    // Unknown identity stays included rather than optimistically skipped.
+    if (running === 0 && unknown === 0) {
+      status.set('filtered', null)
+      return false
     }
     status.set('filtered', null)
-    // Run upstream join in passes: classify currently published activations,
-    // then let the original loop handle pending creations and lifecycle edges.
-    // Newly encountered unknowns remain included, never optimistically skipped.
-    const candidates = [...manager.resident.values()].filter(item => item.kind === 'local'
-      && item.parent === parent && item.closing === undefined && item.ownedChildren?.size === 0)
-    await Promise.all(candidates.map(item => identify(item.handle?.agent)))
-    if (signal.aborted) return false
-    if (upstream()?.manager !== manager) return upstream()?.waitForChildren(parent) ?? false
-    const view = new Proxy(manager, {
-      get(target, property) {
-        if (property !== 'resident') return Reflect.get(target, property, target)
-        return new Map([...target.resident].filter(([, item]) => identify.peek(item.handle?.agent) !== PROVIDER
-          || item.parent !== parent || item.closing !== undefined || item.ownedChildren?.size !== 0))
-      },
-      set() { throw new Error('guide-goal-adapter: join view is read-only') },
-    })
-    return Reflect.apply(manager.waitForChildren, view, [parent])
+    return service.waitForTreeWork(root)
   }
   return new Proxy({}, {
     get(_target, property) {
-      if (property === 'waitForChildren') return waitForChildren
+      if (property === 'waitForTreeWork') return waitForTreeWork
       const service = upstream()
       const value = service?.[property]
       if (typeof value !== 'function') return value
@@ -148,16 +159,19 @@ export function createSubagentsFacade(ctx, identify, status, signal, enabled) {
   })
 }
 
-export function createAdapter(originalDriver, { driverHash, foldDescriptor } = {}) {
+export function createAdapter(originalDriver, { foldDescriptor } = {}) {
   if (typeof originalDriver.apply !== 'function' || !Array.isArray(originalDriver.inject)) {
     throw new Error('guide-goal-adapter: original driver exports are unavailable; restore original profile entry')
+  }
+  if (typeof foldDescriptor !== 'function') {
+    throw new Error('guide-goal-adapter: foldSubagentDescriptor is unavailable; the original driver stays in charge')
   }
   return {
     name: 'guide-goal-adapter',
     inject: [...originalDriver.inject],
     async apply(ctx) {
       assertSingleDriver(ctx)
-      let current = { mode: 'starting', reason: null, driverHash }
+      let current = { mode: 'starting', reason: null, baseline: 'dsh >=0.2.2-rc.5 <0.3.0' }
       const listeners = new Set()
       const status = {
         getState: () => ({ ...current }),
@@ -171,8 +185,9 @@ export function createAdapter(originalDriver, { driverHash, foldDescriptor } = {
       }
       ctx.provide('guideGoalAdapter', status)
       const controller = new AbortController()
-      const enabled = driverHash === DRIVER_HASH
-      status.set(enabled ? 'ready' : 'native', enabled ? null : 'unsupported-driver')
+      const service = ctx.get('subagents')
+      const enabled = typeof service?.waitForTreeWork === 'function'
+      status.set(enabled ? 'ready' : 'native', enabled ? null : 'missing-wait-for-tree-work')
       ctx.effect(() => () => { controller.abort(); listeners.clear() }, 'guide-goal-adapter: observation cleanup')
       const runtime = ctx.plugin({
         name: 'guide-goal-adapter/runtime',

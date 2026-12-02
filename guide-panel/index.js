@@ -29,7 +29,7 @@ import { inspectCandidates, autoArchive } from './archive.js'
  */
 
 import { createIdentity } from './identity.js'
-import { createModelProjection, loadModelProjectionSource } from './model-projection.js'
+import { createModelProjection } from './model-projection.js'
 
 /** JSON API prefix served to the panel. */
 const ROUTE_PREFIX = '/guide/api'
@@ -297,8 +297,8 @@ async function startThread(ctx, presetId, limits, shield, identity, payload) {
   }
   const admission = serviceOf(ctx, 'guideAdmission')
   if (typeof admission?.assertAvailable !== 'function') throw new Error('名额服务不可用，暂时无法启动指导')
-  // Advisory early rejection only; the Host service rechecks at native reserve.
-  admission.assertAvailable(parent)
+  // Advisory early rejection only; the startActivation wrapper rechecks at start.
+  await admission.assertAvailable(parent)
   let started
   try {
     const label = guideLabel(question)
@@ -323,7 +323,9 @@ async function startThread(ctx, presetId, limits, shield, identity, payload) {
       throw new Error(`指导 preset「${presetId}」无法挂载：${message}`)
     }
     if (/subagent limit reached|active child limit/iu.test(message)) {
-      throw new Error(`子代理名额已满（上限 ${serviceOf(ctx, 'guideAdmission')?.state()?.capacity ?? '未知'}）：先等一个子代理结束再试`)
+      let capacity = '未知'
+      try { capacity = (await serviceOf(ctx, 'guideAdmission')?.state?.())?.capacity ?? '未知' } catch {}
+      throw new Error(`子代理名额已满（上限 ${capacity}）：先等一个子代理结束再试`)
     }
     throw error
   }
@@ -397,7 +399,7 @@ async function dispatch(ctx, presetId, limits, shield, identity, projection, fol
       const archiveCandidates = compatibility().writable ? await inspectCandidates(ctx, payload?.candidates, foldDescriptor) : {}
       const admission = serviceOf(ctx, 'guideAdmission')
       let capacityState = { mode: 'unsupported', reason: 'admission-service-unavailable', allowed: false, capacity: null }
-      try { capacityState = admission?.state(payload) ?? capacityState } catch { capacityState.reason = 'admission-state-failed' }
+      try { capacityState = await admission?.state?.(payload) ?? capacityState } catch { capacityState.reason = 'admission-state-failed' }
       writeOk(res, {
         ...limits,
         capacity: capacityState.capacity,
@@ -438,15 +440,6 @@ export async function apply(ctx, config = {}, sourceProof) {
   const compatibility = () => panelCompatibility(compatibilityContext, proof)
   ctx.provide('guidePanelCompatibility', { getState: compatibility })
   const hideGuidance = config?.model?.hideGuidance !== false
-  let projectionSource
-  let projectionSourceError
-  if (hideGuidance) {
-    try {
-      projectionSource = await loadModelProjectionSource()
-    } catch (error) {
-      projectionSourceError = error
-    }
-  }
   const presetId = typeof config?.agentPreset === 'string' && config.agentPreset !== ''
     ? config.agentPreset
     : GUIDE_PRESET
@@ -479,14 +472,13 @@ export async function apply(ctx, config = {}, sourceProof) {
   // `unsupported`, never a silent "active".
   const projection = createModelProjection({
     identity,
-    source: projectionSource,
-    sourceError: projectionSourceError,
     hideGuidance,
     blockControl: config?.model?.blockControl !== false,
     logger: ctx.logger,
   })
-  ctx.inject(['tools', 'agents'], (injected) => {
-    if (serviceOf(injected, 'tools') === undefined || serviceOf(injected, 'agents') === undefined) return
+  ctx.inject(['tools', 'agents', 'subagents'], (injected) => {
+    if (serviceOf(injected, 'tools') === undefined || serviceOf(injected, 'agents') === undefined
+      || serviceOf(injected, 'subagents') === undefined) return
     injected.effect(() => projection.start(injected), 'guide-panel: model projection')
     if (typeof injected.logger?.info === 'function') {
       injected.logger.info(`guide-panel: model projection ${projection.getState().mode}`)

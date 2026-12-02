@@ -5,5 +5,5 @@ export function panelCompatibility(ctx,proof) {
   const missing=[]
   for(const [key,methods] of Object.entries(required))for(const method of methods)if(typeof read(ctx,key)?.[method]!=='function')missing.push(`${key}.${method}`)
   const reason=proof?.supported!==true?(proof?.reason??'source-unverified'):missing.length?'missing-host-contract':null
-  return{mode:reason?'unsupported':'ready',reason,writable:!reason,missing,recovery:'restart-or-restore-supported-version',coreUpdate:'cold-restart',identityRead:proof?.identityRead??'unverified'}
+  return{mode:reason?'unsupported':'ready',ok:!reason,reason,writable:!reason,missing,recovery:'restart-or-restore-supported-version',coreUpdate:'cold-restart',identityRead:proof?.identityRead??'unverified'}
 }
