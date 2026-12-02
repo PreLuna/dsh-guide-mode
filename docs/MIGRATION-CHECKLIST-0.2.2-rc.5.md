@@ -96,6 +96,7 @@
   → tag `pre-dsh-0.2.2-rc.5` → `5cd3463`（迁移前）；`dsh-0.2.2-rc.5-preview` → 迁移结果；旧字节快照 `dist/pre-dsh-0.2.2-rc.5-5cd3463/`（从 tag 重新 `pack:local` 出的 7 个 tgz）；desktop profile 备份在 `~/.dsh/backups/desktop-20261202-1918/` 与 `package.json.bak-20261202-1918`；原 `.guide-manager/package-cache` 已随 profile 清空消失，见 `evidence/migration-0.2.2-rc.5-2026-12-02/stage6/rollback.md`。
 - [ ] 6.6 本机桌面 profile 受控升级：先停服务/备份，再装新 tgz；失败按 6.5 回滚。
   → 不能在本会话内做：当前 GUI 就是本机 desktop profile 的宿主进程，装包后重启会终止本会话。且**本机 desktop profile 现在已被清空**（`dependencies: {}`，无 `node_modules`/`.guide-manager`/全局 guide 技能），所以 6.6 实际是"先恢复再升级"。需要用户确认后按 `INSTALLATION.md` 3.1 执行。
+  → 2026-12-02 22:00：用户已自己把 7 个 guide 包以 `link:` 方式装回 desktop profile（`node_modules/@local/*` 全是指向本仓库的 junction，且写进 `dsh.profile.bundles`），全局 guide 技能也恢复；`dsh plugin --profile desktop ls` 无 `incompatible`。这是 link 安装，不是 6.6 要求的 tgz 冷安装，仍按未完成记录。
 
 ## 阶段 7：完成定义
 
