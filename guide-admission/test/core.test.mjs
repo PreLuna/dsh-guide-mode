@@ -157,4 +157,38 @@ for (const [capacity, reserve, maxGuides] of [[2, 2, 4], [1, 2, 4], [8, 8, 4], [
   check(() => assert.equal(replacement.startActivation.name, 'startActivation'))
 }
 
+// ── a read-only Host proxy falls back to the advisory panel gate ───────────
+{
+  const agents = new Map([['a', { id: 'a' }]])
+  const members = new Map()
+  let starts = 0
+  const target = {
+    config: { maxActiveSubagents: { get: () => 8 } },
+    registerProvider() {},
+    rootOf: () => ({ id: 'root' }),
+    listDescendants: async () => [...members.values()],
+    namesOf: (agent) => ({ self: agent.id }),
+    resolveName: async (_caller, name) => name,
+    startActivation: async () => { starts += 1; return { childId: `child-${starts}` } },
+  }
+  // 0.2.2 wraps services in a Cordis proxy whose set trap swallows the write.
+  const service = new Proxy(target, { set: () => true, defineProperty: () => true })
+  const admission = createAdmission({ agents: { get: id => agents.get(id) }, foldDescriptor,
+    SubagentError: NativeError, resolve: () => service })
+  admission.bind(service)
+  const state = await admission.state()
+  check(() => assert.equal(state.mode, 'active'))
+  check(() => assert.equal(state.enforcement, 'advisory-panel-assert'))
+  check(() => assert.equal(state.capacity, 8))
+  check(() => assert.equal(state.allowed, true))
+  for (let i = 0; i < 4; i += 1) {
+    agents.set(`g-${i}`, { id: `g-${i}`, session: session('guide-fork') })
+    members.set(`g-${i}`, { id: `g-${i}`, path: `g-${i}`, mode: 'continuable' })
+  }
+  const refused = await admission.assertAvailable(agents.get('a')).then(() => null, (error) => error)
+  check(() => assert.equal(refused?.code, 'ACTIVATION_LIMIT_REACHED'))
+  check(() => assert.equal(starts, 0))
+  admission.dispose()
+}
+
 console.log(`guide-admission core: ${count} checks passed`)

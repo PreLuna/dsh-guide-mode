@@ -1,36 +1,42 @@
 # guide-admission
 
-独立 Host 准入与容量服务。支持经源码/函数指纹核验的 DSH `0.2.1-rc.3` / Cordis `4.0.5`。
+独立 Host 准入与容量服务。支持 DSH `>=0.2.2-rc.5 <0.3.0`（Cordis `>=4.1.0 <5.0.0`），只使用公共 `subagents` API。
 
 ## 容量模型
 
-- `capacity`：只读 Host 当前有效 `maxActiveSubagents`；
-- `reserve:2`；
-- `maxGuides:4`；
-- C：Host 容量；
-- R：按 live parent/resident 的原生池；
-- M：按 profile 全局指导数；
-- S：活动子 agent 槽，包括 creating、closing、external、带 inbox 的 idle parked；
-- G：自身 first-wins `continuable/guide-fork` descriptor + 已接纳创建记录。
+- `capacity`：只读 Host 当前有效 `subagents.config.maxActiveSubagents`（实测 8）；
+- `reserve: 2`：给普通工作保留的名额；
+- `maxGuides: 4`：每个 profile 的指导会话上限；
+- `used`：`subagents.rootOf(parent)` + `listDescendants` 里仍在 `agents` 注册表中的成员数；
+- `guides`：其中 descriptor 判定为 `guide-fork` 的成员数（`foldSubagentDescriptor` + 子会话自身前缀，不读继承事件）。
 
-新建、非面板创建和原生 coldResume 在同一个无 await 的 materialize 边界检查：
+判定：
 
 ```text
-S + 1 <= max(0, C - R)
-G + 1 <= M
+guides + 1 <= maxGuides
+used   + 1 <= max(0, capacity - reserve)   # capacity 读不到时只按 maxGuides 判定
 ```
 
-通过后由原生同步占槽。
+## 执行点
+
+两种 enforcement，看 Host 是否允许替换 `subagents.startActivation`：
+
+| enforcement | 含义 |
+|---|---|
+| `public-start-activation` | 服务是普通对象，准入在自己持有的 `startActivation` 包装里硬校验；任何走该服务的创建都会被拒 |
+| `advisory-panel-assert` | 0.2.2 的 `subagents` 经 Cordis 访问器代理暴露，赋值被静默忽略（实测 `write: silently-ignored`）。此时计数与 `assertAvailable` 仍精确，**面板在 `startActivation` 之前调用 `assertAvailable` 拒绝第 5 个指导**；绕过面板直接调用 `subagents.startActivation` 的第三方不受此门禁约束 |
+
+`enforcement` 会原样出现在 state 里，面板和日志据此区分“硬校验”与“面板门禁”，不把 advisory 说成硬限制。
 
 ## 状态
 
 `guideAdmission.state({sessionId?,sessionIds?})` 返回：
 
-- 配置来源；
-- 全局 G/unknown/busyIds；
-- `poolsBySession` 的 C/S/B、poolId、压力和允许/拒绝原因。
+- `capacity / used / guides / budget / available / allowed`；
+- `enforcement`（见上表）与 `reason`（`reserve` / `global-guides` / `identity-unknown` / `parent-unavailable` …）；
+- `poolsBySession`：按传入的会话 id 逐个快照。
 
-新父未分配池可确认 `used=0`；父不在线时为未知，不按历史父链猜测。
+父会话不在线时返回 `parent-unavailable`，不按历史父链猜测。
 
 ## 拒绝
 
@@ -45,13 +51,14 @@ G + 1 <= M
 
 ## 边界
 
-- 未知源码/函数/形状/包装所有权变化 → `unsupported`，面板禁止新增指导；
-- 无法可信安装 hook 的未知版本**不保证其他原生入口仍受 R/M 限制**；
+- 形状不符（`startActivation/registerProvider/listDescendants` 缺失）→ `unsupported`，面板禁止新增指导；
+- 0.2.2 上无法接管服务方法，**非面板的原生创建不受 R/M 限制**；本插件不假装拥有该能力；
 - 不承诺服务自身卸载/HMR 空窗连续执法；
-- 卸载只还原自己仍持有的方法/manager accessor。
+- 卸载只还原自己仍持有的包装。
 
 ## 验证
 
 ```powershell
 node guide-admission/test/core.test.mjs
+node scripts/validation/probe-host.mjs   # 隔离真实 Host：看 admissionState 的 mode/enforcement/capacity
 ```

@@ -160,7 +160,7 @@ try {
           if (data.settlementShield?.mode !== 'active' || data.settlementShield?.inject !== true) {
             throw new Error(`O8 settlement shield not active: ${JSON.stringify(data.settlementShield)}`)
           }
-          if (process.env.DSH_EXPECT_ADMISSION === '1' && (data.admission?.mode !== 'active' || data.admission?.enforcement !== 'native-materialize'
+          if (process.env.DSH_EXPECT_ADMISSION === '1' && (data.admission?.mode !== 'active' || !['public-start-activation', 'advisory-panel-assert'].includes(data.admission?.enforcement)
             || data.admission?.capacity !== 8 || data.admission?.reserve !== 2 || data.admission?.maxGuides !== 4)) {
             throw new Error(`Admission deployment is not active with Host 8 / reserve 2 / global 4: ${JSON.stringify(data.admission)}`)
           }

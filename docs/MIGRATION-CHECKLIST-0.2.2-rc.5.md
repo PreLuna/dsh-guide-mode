@@ -61,6 +61,7 @@
   - 删除 `MATERIALIZE_SHA256`、`manager.materialize` 包装与 `resident/rootPools/materializations` 依赖；
   - 改为包装公共 `subagents.startActivation`（或 provider 内部计数），保留 `reserve=2 / maxGuides=4` 语义与错误码 `ACTIVATION_LIMIT_REACHED`；
   - `shape()` 只探测 `startActivation/registerProvider/listDescendants`。
+  → 2026-12-02 晚：隔离真实 Host 实测 `subagents` 是 Cordis 访问器代理，`startActivation` 赋值被静默忽略（探针 `write: silently-ignored`），旧实现因此把准入判成 `unsupported/subagent-service-readonly`，面板拒绝一切新指导。改为 `advisory-panel-assert`：计数/容量仍精确，面板 `assertAvailable` 拒绝第 5 个；`enforcement` 明确标注没有硬包装。
 - [x] 4.2 `guide-goal-adapter/core.js`：`manager.waitForChildren` → `subagents.waitForTreeWork`；门面只覆盖该方法；删除 `functionHash` 比较。
   → 2026-12-02 晚：隔离宿主启动暴露一个真回归——goal driver 只注入 `agents/goals/sessions`，`apply` 时 `subagents` 可能还没就绪，`enabled` 被冻结成 false，门面直接 `native`（`missing-wait-for-tree-work`），goal 续轮仍会被指导会话阻塞。已改成按活服务判定 + 监听迟到注入 + 每次 join 重查能力（提交 `d11f976`），并补了两条回归测试；同一隔离宿主复跑 `adapter.mode` 已是 `ready`（修复前 `native`）。
 - [x] 4.3 `guide-shield/core.js`＋`identity.js`：保留 `followup/steer/inject` 包装；启动探测三方法存在性，缺失则 `unsupported` 并打日志；身份读取优先用 `subagents.namesOf`，保留 `snapshotEvents` 兜底。

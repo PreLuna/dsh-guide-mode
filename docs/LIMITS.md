@@ -8,6 +8,7 @@
 - 支持的宿主范围是 DSH `>=0.2.2-rc.5 <0.3.0`、Cordis `>=4.1.0 <5.0.0`；0.3 及以后需重新验证。`better-sidebar` 不再是主面板必需：面板用自己的 `sidebarRightTabs` 页签；sidebar 组件只做只读探测并保持 `unsupported`，不影响面板。
 - 0.2.2 的启动探测只证明公共 API 的形状（`subagents.startActivation/listDescendants/namesOf/resolveName/waitForTreeWork`、`tools.guard` 等），不证明语义。任一项缺失时会进入 `unsupported` 并带 reason（如 `tools-guard-unavailable`、`missing-host-contract`），不会静默当成可用。
 - `tools.guard` 在 0.2.2 是同步调用，而 `subagents.resolveName` 是异步的：守卫只能拦“已知道是指导”的目标，精确解析由一层 execute 包装完成。并发改名或旧名字可能短暂穿透守卫，最终仍会被包装拒绝。
+- 0.2.2 的 `subagents` 经 Cordis 访问器代理暴露，**方法赋值会被静默忽略**（实测 `write: silently-ignored`）。所以准入在 0.2.2 上是 `advisory-panel-assert`：面板在创建前调用 `assertAvailable`，第 5 个指导会被拒；绕过面板直接调用 `subagents.startActivation` 的第三方不受 `reserve/maxGuides` 约束。state 的 `enforcement` 字段区分 `public-start-activation`（硬校验）与 `advisory-panel-assert`（面板门禁），不要当成同一种保证。
 - 模型接口契约 2，项目 schema 2；兼容读取 schema 1，写入前迁移并备份。旧模型参数已移除，不能依赖旧工具描述继续调用。
 - 当前权限只来自宿主人类命令。项目文件、观察记录、技能同意、完成标记都不能签发权限。
 - 指导默认讨论不落盘；读、刷新和推荐工具均只读。观察来源仍需要模型如实记录，不是系统证明模型理解全部历史。

@@ -114,16 +114,21 @@ export function createAdmission({ agents, foldDescriptor, SubagentError, sourceE
     if (!active) return { ...base, mode: 'off', reason: 'service-disposed' }
     ensureBound()
     if (sourceError || bindError || current === undefined) return { ...base, mode: 'unsupported', reason: sourceError ?? bindError ?? 'subagent-service-unavailable', enforcement: 'unavailable' }
+    // `public-start-activation` owns the wrapper; `advisory-panel-assert` means
+    // the Host proxy refused the write, so only the panel's assertAvailable
+    // gate enforces the same policy (counts below are still exact).
+    const enforcement = current.advisory === true ? 'advisory-panel-assert' : 'public-start-activation'
     try {
       if (parent === undefined || parent === null) {
         const capacity = capacityOf(current.service)
         const budget = capacity === null ? null : Math.max(0, capacity - reserve)
         const reason = policyError ?? (maxGuides === 0 ? 'global-guides' : budget === 0 ? 'reserve' : null)
-        return { ...base, capacity, budget, reason, mode: reason ? 'blocked' : 'active', allowed: reason === null, enforcement: 'public-start-activation' }
+        return { ...base, capacity, budget, reason, mode: reason ? 'blocked' : 'active', allowed: reason === null, enforcement,
+          available: reason ? 0 : budget ?? maxGuides }
       }
-      if (agents?.get?.(parent.id) !== parent) return { ...base, reason: 'parent-unavailable' }
+      if (agents?.get?.(parent.id) !== parent) return { ...base, reason: 'parent-unavailable', enforcement }
       const counted = await count(parent, signal)
-      if (counted.aborted) return { ...base, reason: 'cancelled' }
+      if (counted.aborted) return { ...base, reason: 'cancelled', enforcement }
       const capacity = capacityOf(current.service)
       const guides = counted.guides + inflight
       const used = counted.used + inflight
@@ -132,11 +137,11 @@ export function createAdmission({ agents, foldDescriptor, SubagentError, sourceE
         : maxGuides === 0 ? 'global-guides'
           : guides + 1 > maxGuides ? 'global-guides'
             : budget === null ? null : used + 1 > budget ? 'reserve' : null)
-      return { ...base, capacity, used, guides, budget, enforcement: 'public-start-activation',
+      return { ...base, capacity, used, guides, budget, enforcement,
         reason, mode: reason ? 'blocked' : 'active', allowed: reason === null,
         available: reason ? 0 : Math.max(0, Math.min(maxGuides - guides, budget === null ? Number.MAX_SAFE_INTEGER : budget - used)) }
     } catch {
-      return { ...base, mode: 'blocked', reason: 'snapshot-failed', allowed: false, available: 0 }
+      return { ...base, mode: 'blocked', reason: 'snapshot-failed', allowed: false, available: 0, enforcement }
     }
   }
 
@@ -149,7 +154,7 @@ export function createAdmission({ agents, foldDescriptor, SubagentError, sourceE
     if (sourceError) { bindError = sourceError; return }
     if (!shape(service)) { bindError = 'unsupported-subagent-contract'; return }
     const original = service.startActivation
-    const binding = { service, original, wrapper: null }
+    const binding = { service, original, wrapper: null, advisory: false }
     binding.wrapper = async function startActivationWithAdmission(spec) {
       // Ordinary work is untouched: no policy read, await or replacement.
       if (!active || spec?.provider !== GUIDE_PROVIDER || spec?.parent === undefined) return Reflect.apply(original, this, arguments)
@@ -162,13 +167,20 @@ export function createAdmission({ agents, foldDescriptor, SubagentError, sourceE
         inflight -= 1
       }
     }
+    // 0.2.2 exposes `subagents` through a Cordis accessor proxy: assigning a
+    // method is silently ignored. Keep the counts and the panel's
+    // assertAvailable gate instead of declaring the whole service unsupported.
+    let wrapped = false
     try {
       service.startActivation = binding.wrapper
+      wrapped = service.startActivation === binding.wrapper
     } catch {
-      bindError = 'subagent-service-readonly'
-      return
+      wrapped = false
     }
-    if (service.startActivation !== binding.wrapper) { bindError = 'subagent-service-readonly'; return }
+    if (!wrapped) {
+      binding.wrapper = null
+      binding.advisory = true
+    }
     bindings.add(binding)
     current = binding
   }
