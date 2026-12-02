@@ -98,17 +98,26 @@ export function assertSingleDriver(ctx) {
  */
 export function createSubagentsFacade(ctx, identify, status, signal, enabled) {
   const methods = new Map()
+  // `enabled` is either a boolean (tests, fixed wiring) or a live predicate:
+  // the driver does not inject `subagents`, so the service may only appear
+  // after this adapter has been applied.
+  const ready = typeof enabled === 'function' ? enabled : () => enabled !== false
   function upstream() { return ctx.get('subagents') }
   const waitForTreeWork = async root => {
     const service = upstream()
     if (service === undefined) return false
-    if (!enabled) {
-      status.set('native', 'unsupported-driver')
-      return typeof service.waitForTreeWork === 'function' ? service.waitForTreeWork(root) : false
-    }
-    if (typeof service.waitForTreeWork !== 'function' || typeof service.listDescendants !== 'function') {
+    if (typeof service.waitForTreeWork !== 'function') {
       status.set('native', 'unsupported-join-contract')
-      return typeof service.waitForTreeWork === 'function' ? service.waitForTreeWork(root) : false
+      return false
+    }
+    if (!ready()) {
+      // Explicitly disabled wiring still honours the upstream join.
+      status.set('native', 'unsupported-driver')
+      return service.waitForTreeWork(root)
+    }
+    if (typeof service.listDescendants !== 'function') {
+      status.set('native', 'unsupported-join-contract')
+      return service.waitForTreeWork(root)
     }
     if (typeof ctx.get('agents')?.get !== 'function' || typeof ctx.get('sessionQuery')?.observeSession !== 'function') {
       status.set('native', 'session-query-unavailable')
@@ -185,16 +194,26 @@ export function createAdapter(originalDriver, { foldDescriptor } = {}) {
       }
       ctx.provide('guideGoalAdapter', status)
       const controller = new AbortController()
-      const service = ctx.get('subagents')
-      const enabled = typeof service?.waitForTreeWork === 'function'
-      status.set(enabled ? 'ready' : 'native', enabled ? null : 'missing-wait-for-tree-work')
+      // The goal driver injects only agents/goals/sessions, so `subagents` is
+      // not guaranteed to exist when this adapter is applied. Decide the join
+      // mode from the live service instead of freezing a `native` verdict that
+      // would silently stop filtering guide conversations for the whole run.
+      const capable = () => {
+        try { return typeof ctx.get('subagents')?.waitForTreeWork === 'function' } catch { return false }
+      }
+      const settle = () => {
+        const ok = capable()
+        status.set(ok ? 'ready' : 'starting', ok ? null : 'subagent-service-pending')
+      }
+      settle()
+      if (typeof ctx.inject === 'function') ctx.inject(['subagents'], () => settle())
       ctx.effect(() => () => { controller.abort(); listeners.clear() }, 'guide-goal-adapter: observation cleanup')
       const runtime = ctx.plugin({
         name: 'guide-goal-adapter/runtime',
         inject: [...originalDriver.inject],
         apply(child) {
           const identify = createIdentityReader(child, controller.signal, foldDescriptor)
-          const facade = createSubagentsFacade(child, identify, status, controller.signal, enabled)
+          const facade = createSubagentsFacade(child, identify, status, controller.signal, capable)
           const scoped = child.isolate('subagents')
           scoped.provide('subagents', facade)
           return originalDriver.apply(scoped)

@@ -119,3 +119,55 @@ test('the facade forwards other service members with their receiver intact', () 
   const facade = createSubagentsFacade({ get: () => service }, async () => undefined, { set() {} }, new AbortController().signal, true)
   assert.equal(facade.readValue(), 42)
 })
+
+test('the facade re-checks the live service instead of a frozen join verdict', async () => {
+  const modes = []
+  let joined = 0
+  let present = false
+  const service = { waitForTreeWork: async () => { joined += 1; return true }, listDescendants: async () => [{ id: 'guide', mode: 'continuable' }] }
+  const agent = { id: 'guide', status: 'running' }
+  const ctx = {
+    get: key => key === 'subagents' && present ? service
+      : key === 'agents' ? { get: id => id === 'guide' ? agent : undefined }
+        : key === 'sessionQuery' ? { observeSession: async () => undefined } : undefined,
+  }
+  const facade = createSubagentsFacade(ctx, async () => 'guide-fork', { set: (...value) => modes.push(value) },
+    new AbortController().signal, () => present)
+  assert.equal(await facade.waitForTreeWork({ id: 'root' }), false, 'a host without the service never joins')
+  present = true
+  assert.equal(await facade.waitForTreeWork({ id: 'root' }), false, 'a lone guide still skips the join')
+  assert.equal(joined, 0, 'the native join is not entered while only guidance runs')
+  assert.ok(modes.some(([mode]) => mode === 'filtered'))
+})
+
+function adapterContext() {
+  const services = new Map()
+  const injected = []
+  const context = {
+    get: name => services.get(name),
+    provide: (name, value) => services.set(name, value),
+    on: () => () => {},
+    effect: () => () => {},
+    logger: { info() {}, warn() {} },
+    inject(names, callback) { injected.push({ names, callback }) },
+    isolate() {
+      const local = new Map(services)
+      return { get: name => local.get(name), provide: (name, value) => local.set(name, value) }
+    },
+    plugin(spec) { spec.apply(context); return Promise.resolve() },
+  }
+  return { context, services, injected }
+}
+
+test('the adapter waits for a late subagents service instead of freezing native', async () => {
+  const { context, services, injected } = adapterContext()
+  const adapter = createAdapter({ apply() {}, inject: ['agents', 'goals', 'sessions'] }, { foldDescriptor: fold })
+  await adapter.apply(context)
+  assert.equal(services.get('guideGoalAdapter').getState().mode, 'starting')
+  assert.equal(services.get('guideGoalAdapter').getState().reason, 'subagent-service-pending')
+  assert.ok(injected.some(item => item.names.includes('subagents')), 'the adapter subscribes to the late service')
+  services.set('subagents', { waitForTreeWork: async () => true, listDescendants: async () => [] })
+  for (const item of injected) if (item.names.includes('subagents')) item.callback()
+  assert.equal(services.get('guideGoalAdapter').getState().mode, 'ready')
+  assert.equal(services.get('guideGoalAdapter').getState().reason, null)
+})
