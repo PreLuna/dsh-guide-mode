@@ -231,4 +231,13 @@ git diff --check
 
 manager 测试覆盖计划、事务、恢复、来源、HTTP、客户端、发布和真实 pnpm 路径。真实 UI 验收使用隔离 profile，不操作用户 live。
 
+### 冷安装链预演（0.2.2）
+
+```powershell
+$env:ELECTRON_RUN_AS_NODE='1'
+& '<DSH>\DeepSeek Harness.exe' --expose-internals scripts/validation/rehearse-manager-install.mjs
+```
+
+在 `evidence/manager-rehearsal/` 下建隔离 profile：装 manager → 用 dist 快照组 release catalog → `createInstallPlan`/`stageInstall`（`install-pending.json`）→ 真实 `apply-install.mjs`（官方 pnpm）→ 启动新宿主读 `/guide-manager/api/state` 与 `/guide/api/state`。不动 desktop。已验证 plan/暂存/执行/重启加载；**execution 的停机→重启编排与页面 ack 仍未跑**。
+
 见 [开发](../docs/DEVELOPMENT.md)、[架构](../docs/ARCHITECTURE.md)、[限制](../docs/LIMITS.md)。
