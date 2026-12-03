@@ -238,6 +238,15 @@ $env:ELECTRON_RUN_AS_NODE='1'
 & '<DSH>\DeepSeek Harness.exe' --expose-internals scripts/validation/rehearse-manager-install.mjs
 ```
 
-在 `evidence/manager-rehearsal/` 下建隔离 profile：装 manager → 用 dist 快照组 release catalog → `createInstallPlan`/`stageInstall`（`install-pending.json`）→ 真实 `apply-install.mjs`（官方 pnpm）→ 启动新宿主读 `/guide-manager/api/state` 与 `/guide/api/state`。不动 desktop。已验证 plan/暂存/执行/重启加载；**execution 的停机→重启编排与页面 ack 仍未跑**。
+在 `evidence/manager-rehearsal/` 下建隔离 profile：装 manager → 用 dist 快照组 release catalog → `createInstallPlan`/`stageInstall`（`install-pending.json`）→ 真实 `apply-install.mjs`（官方 pnpm）→ 启动新宿主读 `/guide-manager/api/state` 与 `/guide/api/state`。不动 desktop。
+
+### execution 编排预演（0.2.2）
+
+```powershell
+$env:ELECTRON_RUN_AS_NODE='1'
+& '<DSH>\DeepSeek Harness.exe' --expose-internals scripts/validation/rehearse-manager-execution.mjs
+```
+
+隔离宿主以 `--no-open --host 127.0.0.1 --port <固定端口>` 启动，脚本走完 `execution/plan → start → ack`；worker 停宿主、跑真实 `apply-install`、按 web launcher 记录重启同一 profile。新宿主核对结果：`installation.verification = verified-running`、`execution.task.status = completed`，pending 已消费。预演中发现并修复了"宿主 artifacts 退役后健康检查仍要求 items 匹配"导致的假 `restart-health-check-failed`（`artifactHealthPasses`）。
 
 见 [开发](../docs/DEVELOPMENT.md)、[架构](../docs/ARCHITECTURE.md)、[限制](../docs/LIMITS.md)。
