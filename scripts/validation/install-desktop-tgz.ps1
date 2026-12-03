@@ -11,6 +11,9 @@ Safety:
 - backs up the profile's four files and writes a receipt next to the backup;
 - copies the tgz into `<profile>\.guide-manager\package-cache\<sha256>.tgz` first,
   so the stored `file:` specs stay ASCII and survive a temp cleanup;
+- detaches existing `link:` junctions with `cmd rmdir` before pnpm runs: pnpm's
+  recursive delete can follow a junction into the target and erase the source
+  tree (this happened once; see the 2026-12-03 note);
 - verifies the compatibility gate afterwards and restores the backup on failure.
 
 .EXAMPLE
@@ -61,6 +64,35 @@ function Restore-Backup {
 }
 
 try {
+  # pnpm replaces `link:` dependencies, and on Windows its recursive delete can
+  # follow a junction into the target directory (Node's fs.rm does this too).
+  # That deleted the source tree once during the first cold install. Detach the
+  # junctions ourselves (cmd rmdir removes the junction only) and drop the specs
+  # before pnpm runs.
+  $manifestPath = Join-Path $profileDir 'package.json'
+  $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding utf8 | ConvertFrom-Json
+  $detached = @()
+  $detachedTargets = @()
+  foreach ($property in @($manifest.dependencies.PSObject.Properties)) {
+    if ($property.Name -notlike '@local/dsh-guide-*' -or $property.Value -notlike 'link:*') { continue }
+    $detachedTargets += [pscustomobject]@{ Name = $property.Name; Target = $property.Value.Substring(5) }
+    $linkPath = Join-Path (Join-Path $profileDir 'node_modules') ($property.Name -replace '/', '\')
+    if (Test-Path -LiteralPath $linkPath) {
+      $item = Get-Item -LiteralPath $linkPath -Force
+      if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "refusing to replace $($property.Name): $linkPath is a real directory, not a junction"
+      }
+      & cmd /c rmdir "$linkPath"
+      if (Test-Path -LiteralPath $linkPath) { throw "could not detach junction $linkPath" }
+    }
+    $manifest.dependencies.PSObject.Properties.Remove($property.Name)
+    $detached += $property.Name
+  }
+  if ($detached.Count -gt 0) {
+    $manifest | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+    Say "detached link: deps safely -> $($detached -join ', ')"
+  }
+
   $cache = Join-Path $profileDir '.guide-manager\package-cache'
   New-Item -ItemType Directory -Force -Path $cache | Out-Null
   $cached = @()
@@ -82,6 +114,14 @@ try {
   $links = @($manifest.dependencies.PSObject.Properties | Where-Object { $_.Name -like '@local/dsh-guide-*' -and $_.Value -notlike 'file:*' })
   if ($links.Count -gt 0) { throw "still not file: specs -> $($links.Name -join ', ')" }
 
+  # A junction-following delete would leave the source tree empty while the
+  # profile looks fine. Fail loudly so the operator can `git restore` at once.
+  foreach ($entry in $detachedTargets) {
+    $targetPath = $entry.Target -replace '/', '\'
+    if (-not (Test-Path -LiteralPath $targetPath)) { throw "source tree missing after install: $targetPath (run git restore in the repo)" }
+    if (@(Get-ChildItem -LiteralPath $targetPath -Force -ErrorAction SilentlyContinue).Count -eq 0) { throw "source tree is empty after install: $targetPath (run git restore in the repo)" }
+  }
+
   $gate = & $Dsh plugin --profile desktop ls 2>&1
   $bad = @($gate | Select-String -Pattern 'incompatible')
   if ($bad.Count -gt 0) { throw "compatibility gate still reports $($bad.Count) incompatible line(s)" }
@@ -93,6 +133,7 @@ try {
     profile = $profileDir
     backup = $backup
     artifacts = @($tgz | ForEach-Object { [ordered]@{ file = $_.Name; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() } })
+    detachedLinks = $detached
     packages = @($manifest.dependencies.PSObject.Properties | Where-Object { $_.Name -like '@local/dsh-guide-*' } | ForEach-Object { "$($_.Name)=$($_.Value)" })
     incompatible = 0
   }

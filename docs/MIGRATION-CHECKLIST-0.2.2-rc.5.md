@@ -109,9 +109,10 @@
   → `CHANGELOG.md` 新增 “DSH 0.2.2-rc.5 route B” 条目（含已知未验证项）；`LIMITS.md` 支持范围改为 `>=0.2.2-rc.5 <0.3.0` / Cordis `>=4.1.0 <5.0.0` 并写明探测只保证形状、同步 guard 的边界；`INSTALLATION.md` 环境要求与新增 3.1“从 0.2.1-rc.3 升到 0.2.2-rc.5”；`README.md` 支持基线同步。
 - [x] 6.5 记录回滚点：迁移前 tag + `package.json.bak-*` + 本机 `.guide-manager` tgz 缓存位置。
   → tag `pre-dsh-0.2.2-rc.5` → `5cd3463`（迁移前）；`dsh-0.2.2-rc.5-preview` → 迁移结果；旧字节快照 `dist/pre-dsh-0.2.2-rc.5-5cd3463/`（从 tag 重新 `pack:local` 出的 7 个 tgz）；desktop profile 备份在 `~/.dsh/backups/desktop-20261202-1918/` 与 `package.json.bak-20261202-1918`；原 `.guide-manager/package-cache` 已随 profile 清空消失，见 `evidence/migration-0.2.2-rc.5-2026-12-02/stage6/rollback.md`。
-- [ ] 6.6 本机桌面 profile 受控升级：先停服务/备份，再装新 tgz；失败按 6.5 回滚。
-  → 不能在本会话内做：当前 GUI 就是本机 desktop profile 的宿主进程，装包后重启会终止本会话。且**本机 desktop profile 现在已被清空**（`dependencies: {}`，无 `node_modules`/`.guide-manager`/全局 guide 技能），所以 6.6 实际是"先恢复再升级"。需要用户确认后按 `INSTALLATION.md` 3.1 执行。
-  → 2026-12-02 22:00：用户已自己把 7 个 guide 包以 `link:` 方式装回 desktop profile（`node_modules/@local/*` 全是指向本仓库的 junction，且写进 `dsh.profile.bundles`），全局 guide 技能也恢复；`dsh plugin --profile desktop ls` 无 `incompatible`。这是 link 安装，不是 6.6 要求的 tgz 冷安装，仍按未完成记录。
+- [x] 6.6 本机桌面 profile 受控升级：先停服务/备份，再装新 tgz；失败按 6.5 回滚。
+  → 【历史】2026-12-02 当时的限制：GUI 就是 desktop 宿主进程，装包重启会终止会话；且 profile 被清空（`dependencies: {}`），6.6 实际是"先恢复再升级"。
+  → 2026-12-02 22:00：用户已自己把 7 个 guide 包以 `link:` 方式装回 desktop profile（`node_modules/@local/*` 全是指向本仓库的 junction，且写进 `dsh.profile.bundles`），全局 guide 技能也恢复；`dsh plugin --profile desktop ls` 无 `incompatible`。当时按 link 安装记录为未完成。
+  → 2026-12-03 13:47（完成 tgz 冷安装）：用户完全退出 DSH 后运行 `scripts/validation/install-desktop-tgz.ps1 -Dist dist/1.1.0-4b325cee0660`，脚本备份四文件到 `~/.dsh/backups/desktop-tgz-20261203-134758/`、把 7 个 tgz 放进 profile 包缓存、用官方 pnpm 替换 `link:`。复核：`dsh plugin --profile desktop ls` **0 处 `incompatible`**；7 个 `@local/dsh-guide-*` 全部是 `file:` 缓存；其余 13 个依赖（better-sidebar、bmad、im、context 等）与 bundles 未变；全局 guide 技能在位。收件见该目录 `receipt.json`。注：走的是官方 pnpm + `dsh plugin add`，不是 manager 页的安装执行链（后者仍未在 0.2.2 上端到端跑过）。
 
 ## 阶段 7：完成定义
 

@@ -21,7 +21,7 @@
 
 2026-12-02：运行时已迁到 DSH `0.2.2-rc.5` 的公共扩展点（`engines.dsh` + 特性探测 + `tools.guard` + `sidebarRightTabs`），本地检查与隔离 profile 安装通过；真实 GUI / 模型验收仍未完成，进度见 [迁移执行清单](docs/MIGRATION-CHECKLIST-0.2.2-rc.5.md)。同日发现本机 desktop profile 被清空（只剩空 `dependencies`），重装属于清单 6.6。
 
-2026-12-03：面板创建、O6（隐藏指导行 + 拒绝控制工具）、第 5 个并发拒绝、goal 续轮、冷恢复结算、manager 页后端均已在隔离真实宿主实测通过；用户已在 live GUI 确认面板建会话可用。剩余清单项：6.6 tgz 冷安装。
+2026-12-03：面板创建、O6（隐藏指导行 + 拒绝控制工具）、第 5 个并发拒绝、goal 续轮、冷恢复结算、manager 页后端均已在隔离真实宿主实测通过；用户已在 live GUI 确认面板建会话可用。同日完成 6.6：desktop profile 由 `link:` 改为 `dist/1.1.0-4b325cee0660` 的 tgz 冷安装，兼容门零告警，其余依赖与全局技能不变。
 
 | 项目 | 值 |
 |---|---|
