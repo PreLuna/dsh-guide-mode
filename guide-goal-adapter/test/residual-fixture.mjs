@@ -1,3 +1,5 @@
+/* 历史 fixture（0.2.1-rc.3）：仅被 host-fixture.mjs 引用，随其一起停止维护。
+ * 0.2.2-rc.5 起不参与 npm test；保留仅作历史追溯。 */
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

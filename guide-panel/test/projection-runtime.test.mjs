@@ -1,7 +1,12 @@
-/** Regression tests against the installed, unmodified Cordis/ToolRuntime/tools.
+/**
+ * 历史回归（0.2.1-rc.3）：直接用安装的 Cordis/ToolRuntime 跑投影；工具注册改为按 Agent scope 后未再维护。
+ * 已从 scripts/test.mjs 的路径列表移出，不参与 npm test；保留仅作历史追溯。
+ *
+ * Regression tests against the installed, unmodified Cordis/ToolRuntime/tools.
  * ELECTRON_RUN_AS_NODE=1 <DSH>/DeepSeek Harness.exe --expose-internals <this file>
  * No desktop profile, external model or user session is used.
  */
+
 import assert from 'node:assert/strict'
 import { join, dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'

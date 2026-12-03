@@ -1,4 +1,11 @@
-/** Installed SDK smoke check. Uses real Session, projection, commands and tool registries; no model calls. */
+/**
+ * 历史 harness（0.2.1-rc.3）：从源码/安装路径挂载旧 SDK 做冒烟，回执里写死旧宿主版本。
+ * 0.2.2-rc.5 起未再维护，不参与 npm test；现行验证用 `scripts/validation/behavior-host.mjs`
+ * 与 `scripts/validation/probe-host.mjs`。保留仅作历史追溯。
+ *
+ * Installed SDK smoke check. Uses real Session, projection, commands and tool registries; no model calls.
+ */
+
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'

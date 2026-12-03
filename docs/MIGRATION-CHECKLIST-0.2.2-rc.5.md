@@ -91,6 +91,7 @@
 ## 阶段 6：验证与收尾
 
 - [x] 6.1 `npm run repo:check`、`npm test`、`node scripts/validation/compat-matrix.mjs`。→ 53/53、repo:check 通过、C-1…C-8 通过（C-9/C-10 与基线同为设计内 blocked）。
+  → 2026-12-03：历史侧栏 facade 的 3 条路径（`build.mjs --check`、`core.test.mjs`、`generated-client.test.mjs`）移出 runner 后，`npm test` 为 **50 条路径（49 suites + 1 生成物检查）**，仍全绿；CHANGELOG 里的 53 是当时记录，保留不改。
 - [x] 6.2 隔离 profile 安装（沿用现有脚本：`npm run pack:local` + `scripts/install-guide-integration.mjs` 或既有流程），确认 `dsh plugin ls` 零告警。
   → 用 `dist/1.1.0-ba72997b02e6/` 的 7 个 tgz + 宿主自带 pnpm 11.28.5 装进 `%TEMP%\dsh-iso-0.2.2-rc.5`（官方 `dsh plugin add`），`dsh plugin --profile iso ls` 0 处 `incompatible`；`guide-engine` 是库不是插件，随 preset 打包，不出现在 profile。注意 `DSH_HOME` 不要放在中文路径下（`dsh plugin add` 会把 `file:` 路径写成乱码）。随后修掉 goal 适配器回归（`d11f976`）又从 `e0c2335` 重新打包成 `dist/1.1.0-e0c233549f54/`，在 `%TEMP%\dsh-iso-final-0.2.2-rc.5` 复验同样 0 处告警。证据见 `evidence/migration-0.2.2-rc.5-2026-12-02/stage6/iso-install/` 与 `iso-install-final/`。
 - [x] 6.3 隔离 profile 冒烟脚本（按设计文档第 7 节 7 条验收）逐条勾。

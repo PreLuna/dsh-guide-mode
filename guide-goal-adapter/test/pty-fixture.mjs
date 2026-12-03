@@ -1,3 +1,5 @@
+/* 历史 fixture（0.2.1-rc.3）：终端页签场景，仅被 host-fixture.mjs 引用，随其一起停止维护。
+ * 0.2.2-rc.5 起不参与 npm test；保留仅作历史追溯。 */
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'

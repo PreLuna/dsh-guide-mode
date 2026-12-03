@@ -1,3 +1,5 @@
+// 历史脚本（0.2.1-rc.3）：把 core.js 拼进 client.entry.js 生成 client.js。
+// 0.2.2-rc.5 起 client 不再注入，根 npm test 已移出 `build.mjs --check`；保留仅作历史追溯。
 // Bundle only our own vanilla JavaScript; upstream stays a runtime module dependency.
 import { readFileSync, writeFileSync } from 'node:fs'
 const core = readFileSync(new URL('../core.js', import.meta.url), 'utf8').replace(/^export /gm, '')

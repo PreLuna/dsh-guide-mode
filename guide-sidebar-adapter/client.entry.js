@@ -1,3 +1,5 @@
+/* 历史代码（0.2.1-rc.3）：better-sidebar 客户端入口模板，仅供 scripts/build.mjs 生成 client.js。
+ * 0.2.2-rc.5 起不注入、不加载、不参与 npm test；保留仅作历史追溯。 */
 window.__ModuleLoader__.load({
   id: '@local/dsh-guide-sidebar-adapter',
   factory(require) {

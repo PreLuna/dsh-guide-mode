@@ -43,6 +43,7 @@ manager 可以单独运行，不要求六个组件已安装。
 
 - `panel` 自动补齐 preset/shield/admission；`admission` 自动补齐 shield；
 - `sidebar` 需要 `dsh-better-sidebar@0.28.2`，否则请取消该组件；
+  > 【历史】0.2.1 时代的要求。0.2.2 起面板不依赖 better-sidebar；`sidebar` 组件只做只读探测、状态为 `unsupported`，装不装都不影响主面板。
 - 已安装的同版本组件不会在这里重复安装；
 - 开发 `link` 不会被首次安装隐式覆盖。
 

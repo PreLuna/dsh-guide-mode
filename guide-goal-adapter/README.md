@@ -34,6 +34,6 @@ node guide-goal-adapter/scripts/smoke.mjs --integration
 
 ## 边界
 
-- 只核验支持基线的具体 driver/join 产物；
+- 【历史】只核验支持基线的具体 driver/join 产物；哈希校验已删除，现只探测 `apply`/`inject` 形状与 `waitForTreeWork` 是否存在；
 - 未知产物不承诺过滤；
 - 不恢复用户 goal，不替代原生 goal 生命周期。

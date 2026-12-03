@@ -1,4 +1,9 @@
-// Runs only inside the isolated deterministic Host fixture.
+/**
+ * 历史矩阵（0.2.1-rc.3）：依赖 `subagents.manager.resident/notifySettlement` 私有字段与旧工具契约。
+ * 0.2.2-rc.5 起不参与 npm test（也不是 .test.mjs）；保留仅作历史追溯。
+ *
+ * Runs only inside the isolated deterministic Host fixture.
+ */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { pathToFileURL } from 'node:url'

@@ -1,3 +1,5 @@
+/* 历史测试（0.2.1-rc.3）：读取研究提取件里的官方消费方源码，验证 facade 过滤。
+ * 0.2.2-rc.5 起已从 scripts/test.mjs 的路径列表移出，不参与 npm test；保留仅作历史追溯。 */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createTaskRegistry, taskSnapshot } from '../core.js'

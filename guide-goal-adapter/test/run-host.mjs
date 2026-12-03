@@ -1,4 +1,9 @@
-/** Launch with the installed Electron binary, ELECTRON_RUN_AS_NODE=1, --expose-internals. */
+/**
+ * 历史 harness（0.2.1-rc.3）：从宿主源码提取 `waitForChildren` 做对照。
+ * 0.2.2-rc.5 已删除该方法，此脚本运行必然失败；不参与 npm test，保留仅作历史追溯。
+ *
+ * Launch with the installed Electron binary, ELECTRON_RUN_AS_NODE=1, --expose-internals.
+ */
 import { join, dirname, resolve } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { readFileSync } from 'node:fs'

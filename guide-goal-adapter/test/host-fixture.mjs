@@ -1,4 +1,10 @@
-// Installed only in the isolated smoke profile. No external model or user data.
+/**
+ * 历史 integration fixture（0.2.1-rc.3 工具契约）：注册 `.../list-agents` 子路径、按 id 断言行、
+ * `send_message` 传 `agent_id`，这些在 0.2.2-rc.5 已改变，`smoke.mjs --integration` 当前不可通过。
+ * 不参与 npm test；现行行为验证用 `scripts/validation/behavior-host.mjs`。保留仅作历史追溯。
+ *
+ * Installed only in the isolated smoke profile. No external model or user data.
+ */
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'

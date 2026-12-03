@@ -50,6 +50,8 @@
 
 探测只能保证形状，不保证语义；语义靠 `scripts/validation/compat-matrix.mjs` 与隔离 profile 冒烟。
 
+> **实测补充（2026-12-03）**：上表 `tools` 一行写的是"`register/get/guard` 均为函数"，这在 0.2.2 只说明了形状。真实宿主上工具按 **Agent scope** 注册，`tools.get(name)`（不传 scope）只查全局视图、恒为 `undefined`；投影必须遍历 `agents.list()` + `tools.view(agent)`。详见 [迁移清单](MIGRATION-CHECKLIST-0.2.2-rc.5.md) 3.3 与 [限制](LIMITS.md)。
+
 ### 4.2 工具面
 
 - **控制拦截**：改用公共 `ctx.tools.guard`。守卫取 `exec.agent` 与 `args.agent`，用 `subagents.resolveName(caller, name, signal)` 解析目标，命中指导会话则返回拒绝原因。删除 `tools.register` 包装与 `registry.get(module)` 依赖。
