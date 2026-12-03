@@ -6,7 +6,7 @@
  * external model request, no desktop-profile access.
  */
 export const name = 'guide-behavior-fixture'
-export const inject = ['llm', 'agents', 'agentPresets', 'webServer', 'connection', 'tools', 'subagents', 'sessions', 'goals']
+export const inject = ['llm', 'agents', 'agentPresets', 'webServer', 'connection', 'tools', 'subagents', 'sessions', 'goals', 'commands']
 
 const state = { parentId: null, error: null, rounds: new Map(), settlements: [], ordinaryId: null }
 
@@ -191,6 +191,27 @@ export function apply(ctx) {
               new Promise(resolve => setTimeout(() => resolve('timeout'), 2500)),
             ])
             json(res, { ok: true, outcome, elapsedMs: Date.now() - started })
+            return
+          }
+          if (command === 'command') {
+            const request = await body(req)
+            const agent = ctx.agents.get(request.agentId ?? state.parentId)
+            if (agent === undefined) { json(res, { ok: false, error: 'no-live-agent' }, 400); return }
+            try {
+              const execution = await ctx.commands.execute(agent, request.line, [], AbortSignal.timeout(15000))
+              json(res, { ok: true, commandId: execution?.commandId ?? null, kind: execution?.result?.kind ?? null, text: execution?.result?.text ?? null })
+            } catch (error) {
+              json(res, { ok: false, error: String(error?.message ?? error) }, 500)
+            }
+            return
+          }
+          if (command === 'agent-tools') {
+            const request = await body(req)
+            const agent = ctx.agents.get(request.agentId ?? state.parentId)
+            if (agent === undefined) { json(res, { ok: false, error: 'no-live-agent' }, 400); return }
+            let names = []
+            try { names = [...ctx.tools.view(agent).visible.keys()].sort() } catch (error) { names = [`threw:${error?.message ?? error}`] }
+            json(res, { ok: true, names })
             return
           }
           if (command === 'tool-surface') {

@@ -6,35 +6,74 @@
  * Safety: isolated DSH_HOME/profile under GUIDE_BEHAVIOR_DIR; the desktop
  * profile is never read or written; only this Host PID is stopped.
  */
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawn } from 'node:child_process'
+import { spawn, execSync } from 'node:child_process'
 
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const out = resolve(workspace, process.env.GUIDE_BEHAVIOR_DIR ?? 'evidence/behavior-host')
 mkdirSync(out, { recursive: true })
-const home = join(out, 'isolated-home')
-const profile = join(home, 'profiles', 'behavior')
-mkdirSync(join(profile, 'node_modules/@local'), { recursive: true })
-const packages = ['guide-preset', 'guide-shield', 'guide-admission', 'guide-panel', 'guide-goal-adapter', 'guide-sidebar-adapter']
-const dependencies = {}
-for (const name of packages) {
-  const source = join(workspace, name)
-  const manifest = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'))
-  const target = join(profile, 'node_modules', manifest.name)
-  if (!existsSync(target)) symlinkSync(source, target, 'junction')
-  dependencies[manifest.name] = `link:${source.replaceAll('\\', '/')}`
+const fixturePath = join(workspace, 'scripts/validation/behavior-fixture.mjs').replaceAll('\\', '/')
+const mode = process.env.GUIDE_BEHAVIOR_SOURCE ?? 'link'
+let home, profile
+if (mode === 'tgz') {
+  const root = mkdtempSync(join(tmpdir(), 'guide-behavior-'))
+  home = join(root, 'home')
+  profile = join(home, 'profiles', 'behavior')
+  mkdirSync(profile, { recursive: true })
+  const dist = resolve(workspace, process.env.GUIDE_BEHAVIOR_DIST ?? 'dist/1.1.0-8450a4533b3f')
+  const artifacts = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8')).artifacts.filter(item => item.name)
+  const files = artifacts.map(item => {
+    const target = join(root, item.file)
+    copyFileSync(join(dist, item.file), target)
+    return target
+  })
+  const dsh = join(process.env.LOCALAPPDATA ?? 'C:/Users/wang/AppData/Local', 'Programs/DeepSeek Harness/resources/runtime/cli/bin/dsh.cmd')
+  const command = `"${dsh}" plugin --profile behavior add ${files.map(file => `"${file}"`).join(' ')} --save-exact --config.auto-install-peers=false --ignore-scripts`
+  try {
+    const output = execSync(command, { env: { ...process.env, DSH_HOME: home }, encoding: 'utf8', stdio: 'pipe' })
+    writeFileSync(join(out, 'install.log'), output)
+  } catch (error) {
+    writeFileSync(join(out, 'install.log'), `${error.stdout ?? ''}${error.stderr ?? ''}${error.message ?? ''}`)
+    throw new Error(`tgz install failed: ${error.status ?? error.message}`)
+  }
+  const manifest = JSON.parse(readFileSync(join(profile, 'package.json'), 'utf8'))
+  const needed = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-tool-subagent-control', '@deepseek-ai/dsh-tool-subagent']
+  const bundles = [...new Set([...(manifest.dsh?.profile?.bundles ?? []), ...needed])]
+  writeFileSync(join(profile, 'package.json'), `${JSON.stringify({ ...manifest, dsh: { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles } } }, null, 2)}\n`)
+  const patchPath = join(profile, 'cordis.patch.yml')
+  const existing = existsSync(patchPath) ? readFileSync(patchPath, 'utf8') : '[]\n'
+  const row = `- insert:\n  - id: guide-behavior-fixture\n    name: ${JSON.stringify(fixturePath)}\n`
+  const next = /\[\s*\]/.test(existing)
+    ? existing.replace(/\[\s*\]/, row.trimEnd())
+    : `${existing.trimEnd()}\n${row}`
+  writeFileSync(patchPath, next)
+} else {
+  home = join(out, 'isolated-home')
+  profile = join(home, 'profiles', 'behavior')
+  mkdirSync(join(profile, 'node_modules/@local'), { recursive: true })
+  const packages = ['guide-preset', 'guide-shield', 'guide-admission', 'guide-panel', 'guide-goal-adapter', 'guide-sidebar-adapter']
+  const dependencies = {}
+  for (const name of packages) {
+    const source = join(workspace, name)
+    const manifest = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'))
+    const target = join(profile, 'node_modules', manifest.name)
+    if (!existsSync(target)) symlinkSync(source, target, 'junction')
+    dependencies[manifest.name] = `link:${source.replaceAll('\\', '/')}`
+  }
+  writeFileSync(join(profile, 'package.json'), JSON.stringify({
+    name: 'dsh-guide-behavior', private: true, dependencies,
+    dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app',
+      '@deepseek-ai/dsh-tool-subagent-control', '@deepseek-ai/dsh-tool-subagent', ...Object.keys(dependencies)] } },
+  }, null, 2) + '\n')
+  writeFileSync(join(profile, 'cordis.yml'), '[]\n')
+  writeFileSync(join(profile, 'cordis.patch.yml'), JSON.stringify([{ insert: [{
+    id: 'guide-behavior-fixture', name: fixturePath,
+  }] }], null, 2) + '\n')
 }
-writeFileSync(join(profile, 'package.json'), JSON.stringify({
-  name: 'dsh-guide-behavior', private: true, dependencies,
-  dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app',
-    '@deepseek-ai/dsh-tool-subagent-control', '@deepseek-ai/dsh-tool-subagent', ...Object.keys(dependencies)] } },
-}, null, 2) + '\n')
-writeFileSync(join(profile, 'cordis.yml'), '[]\n')
-writeFileSync(join(profile, 'cordis.patch.yml'), JSON.stringify([{ insert: [{
-  id: 'guide-behavior-fixture', name: join(workspace, 'scripts/validation/behavior-fixture.mjs').replaceAll('\\', '/'),
-}] }], null, 2) + '\n')
+
 
 const executable = process.env.DSH_ELECTRON ?? 'C:/Users/wang/AppData/Local/Programs/DeepSeek Harness/DeepSeek Harness.exe'
 const cli = join(dirname(executable), 'resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')
@@ -100,6 +139,10 @@ if (baseUrl) {
     const childId = started?.value?.childId
     result.childId = childId
     await step('names', async () => (await post('/probe-behavior/names', {})).body)
+    await step('guide-agent-tools', async () => (await post('/probe-behavior/agent-tools', { agentId: childId })).body)
+    await step('guide-control-status', async () => (await post('/probe-behavior/tools', { agentId: childId, name: 'guide_control', arguments: { action: 'status' } })).body)
+    await step('guide-brief-read', async () => (await post('/probe-behavior/tools', { agentId: childId, name: 'guide_brief', arguments: { action: 'read' } })).body)
+    await step('guide-command-discuss', async () => (await post('/probe-behavior/command', { agentId: childId, line: '/guide-mode discuss' })).body)
     await step('join-while-guides-run', async () => (await post('/probe-behavior/join', {}, 8000)).body)
     await step('tool-surface', async () => (await post('/probe-behavior/tool-surface', {})).body)
     await step('list-agents', async () => (await post('/probe-behavior/tools', { name: 'list_agents', arguments: {} })).body)
