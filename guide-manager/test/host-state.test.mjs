@@ -129,6 +129,23 @@ test('new installation after uninstall gets its own health check despite older p
   } finally { rmSync(data.root, { recursive: true, force: true }) }
 })
 
+test('a restarted install verifies while host artifact hashes are retired', async () => {
+  const data = fixture()
+  try {
+    const { ctx, store } = makeCtx(data, { services: componentServices })
+    const root = join(data.profile, '.guide-manager')
+    writeJson(join(root, 'install-result.json'), {
+      schema: 1, planId: 'retired-artifacts', status: 'installed-awaiting-restart',
+      startedAt: '2020-01-03T00:00:00Z', finishedAt: '2020-01-03T00:00:01Z',
+      entries: [{ key: 'preset', version: declaredVersion('@local/dsh-guide-preset') }],
+    })
+    await apply(ctx, { checkArtifacts: false })
+    const state = await store.get('guideManager').getState()
+    assert.equal(state.host.artifacts.checked, false)
+    assert.equal(state.installation.verification, 'verified-running')
+  } finally { rmSync(data.root, { recursive: true, force: true }) }
+})
+
 test('host state reports six ready components, edges and the skill', async () => {
   const data = fixture()
   try {

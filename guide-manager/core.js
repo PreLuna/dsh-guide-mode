@@ -84,6 +84,22 @@ export const ARTIFACT_REQUIREMENTS = {
   goal: ['@deepseek-ai/dsh-goal-round-driver', '@deepseek-ai/dsh-subagent', '@deepseek-ai/cordis'],
 }
 
+/**
+ * Whether host artifact evidence still gates a receipt's health check.
+ *
+ * 1.4 retired `dshGuide.artifacts`: `host.artifacts.checked` stays false and the
+ * item list is empty, so the requirement names cannot be matched any more.
+ * Only an explicitly checked artifact set may fail a receipt on a mismatch.
+ * @param host - host state with `artifacts: { checked, items }`.
+ * @param entries - receipt entries (`{ key }`) whose host artifacts mattered.
+ * @returns true when the artifact gate passes or is not configured.
+ */
+export function artifactHealthPasses(host, entries) {
+  if (host?.artifacts?.checked !== true) return true
+  const required = [...new Set((entries ?? []).flatMap((entry) => ARTIFACT_REQUIREMENTS[entry.key] ?? []))]
+  return required.every((name) => host.artifacts.items?.some((item) => item.name === name && item.match === true))
+}
+
 /** Required components that would make enabling the panel a broken mount. */
 export function dependencyBlockers(component, components = []) {
   if (component?.key !== 'panel') return []
