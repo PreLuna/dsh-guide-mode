@@ -348,7 +348,8 @@ function comparatorOf(token) {
   return (actual) => compare(actual) === 0
 }
 
-/** Evaluate a semantic-version range, or null when either side is not readable. */function satisfiesRange(version, range) {
+/** Evaluate a semantic-version range, or null when either side is not readable. */
+export function satisfiesRange(version, range) {
   const actual = parseVersion(version)
   if (actual === null) return null
   const alternatives = String(range).split('||').map((value) => value.trim()).filter((value) => value !== '')

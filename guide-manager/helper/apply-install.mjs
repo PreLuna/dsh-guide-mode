@@ -3,8 +3,22 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from '
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { cacheArtifact, fingerprint, INSTALL_ORDER, INSTALL_REQUIRES, INSTALL_ROWS, PROFILE_FILES, profileSnapshot, readCatalog, readJson, writeJson } from '../install.js'
-import { ARTIFACT_REQUIREMENTS } from '../core.js'
-import { digest } from '../install.js'
+import { satisfiesRange } from '../core.js'
+
+/**
+ * Whether an installed version contradicts a manager expectation.
+ *
+ * Expectations may be exact versions (historical catalogs) or comparator
+ * ranges (1.4+). An unreadable actual version or an unparseable expectation is
+ * "not checked" instead of a false mismatch, matching `hostStatus()`.
+ * @param actual - installed version string, or null/undefined when unknown.
+ * @param expected - exact version or comparator range from `dshGuide.host`.
+ * @returns true when both sides are readable and do not satisfy the range.
+ */
+export function hostVersionMismatch(actual, expected) {
+  if (typeof expected !== 'string' || expected.trim() === '') return false
+  return satisfiesRange(actual, expected) === false
+}
 
 export function validateInstallPlan(plan, path) {
   if (plan?.schema !== 1 || plan.kind !== 'first-install' || plan.status !== 'pending-restart') throw new Error('invalid-install-plan')
@@ -132,16 +146,24 @@ export async function officialRuntime() {
       const bom = readJson(new URL('../package.json', import.meta.url)).dshGuide
       const installedDsh = readJson(join(root, 'node_modules', '@deepseek-ai', 'dsh', 'package.json'))
       const installedCordis = readJson(join(root, 'node_modules', '@deepseek-ai', 'cordis', 'package.json'))
-      if (installedDsh.version !== bom.host.dsh || installedCordis.version !== bom.host.cordis) throw new Error('cold-install-host-version-mismatch')
-      const required = new Set(plan.entries.flatMap((entry) => ARTIFACT_REQUIREMENTS[entry.key] ?? []))
-      for (const name of required) {
-        const expected = bom.artifacts[name]
-        const dir = boot.resolveBundleDir('dsh', name, plan.profile.installAnchor, plan.profile.dir)
-        if (!expected || digest(readFileSync(join(dir, expected.file))) !== expected.sha256) throw new Error(`cold-install-host-artifact-mismatch:${name}`)
+      // 1.4 retired the exact host pin, `build` and per-file host artifact
+      // hashes. Host expectations are advisory ranges now: only a readable,
+      // provably out-of-range version blocks a cold install.
+      if (hostVersionMismatch(installedDsh.version, bom.host?.dsh)
+        || hostVersionMismatch(installedCordis.version, bom.host?.cordis)) {
+        throw new Error('cold-install-host-version-mismatch')
       }
       if (plan.entries.some((entry) => entry.key === 'sidebar')) {
-        const dir = boot.resolveBundleDir('dsh', 'dsh-better-sidebar', plan.profile.installAnchor, plan.profile.dir)
-        if (readJson(join(dir, 'package.json')).version !== bom.host.betterSidebar) throw new Error('cold-install-sidebar-version-mismatch')
+        let version
+        try {
+          const dir = boot.resolveBundleDir('dsh', 'dsh-better-sidebar', plan.profile.installAnchor, plan.profile.dir)
+          version = readJson(join(dir, 'package.json')).version
+        } catch {
+          throw new Error('cold-install-sidebar-unavailable')
+        }
+        // The panel no longer depends on better-sidebar; the optional sidebar
+        // component still needs one, and only an explicit range mismatch blocks.
+        if (hostVersionMismatch(version, bom.host?.betterSidebar)) throw new Error('cold-install-sidebar-version-mismatch')
       }
     },
     checkConfiguration(plan) {

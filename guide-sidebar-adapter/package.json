@@ -15,9 +15,6 @@
     "cordis.patch.yml",
     "README.md"
   ],
-  "peerDependencies": {
-    "dsh-better-sidebar": "0.28.2"
-  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test test/core.test.mjs test/generated-client.test.mjs",

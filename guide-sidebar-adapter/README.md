@@ -52,4 +52,4 @@ node guide-sidebar-adapter/scripts/build.mjs --check
 |---|---|
 | `core.js`、`client.js`、`client.entry.js`、`scripts/build.mjs` | 历史遗留：不注入、不加载、不进 `npm test`；保留供追溯 |
 | `test/core.test.mjs`、`test/generated-client.test.mjs`、`test/official-consumers.test.mjs` | 历史测试：已从 `scripts/test.mjs` 的路径列表移出 |
-| `package.json` 的 `peerDependencies.dsh-better-sidebar: 0.28.2` 与 `scripts.build/test` | 历史声明；不再反映运行时依赖（待清理决策） |
+| `package.json` 的 `scripts.build/test` | 历史命令，仅手动可用；根 `npm test` 不调用。`peerDependencies` 已于 2026-12-03 删除（本包不再 import better-sidebar） |

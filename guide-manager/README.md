@@ -216,7 +216,7 @@ node helper/rebuild-cache.mjs --profile <profile> --catalog <catalog.json> --app
 - 浏览器不接收凭据、任意 URL、npm spec 或脚本；
 - 所有写操作需要确认和精确计划；
 - 包 SHA/契约/宿主不匹配即拒绝；
-- 支持版本固定，未知版本进入只读/unsupported；
+- 支持版本范围，未知版本记为"未校验"而不是阻断；只有可读且明确超出范围才拒绝；
 - 包元数据 `private:true`、`UNLICENSED`。
 
 ## 开发与测试
