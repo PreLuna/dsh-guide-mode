@@ -6,13 +6,23 @@
  * external model request, no desktop-profile access.
  */
 export const name = 'guide-behavior-fixture'
-export const inject = ['llm', 'agents', 'agentPresets', 'webServer', 'connection', 'tools', 'subagents', 'sessions']
+export const inject = ['llm', 'agents', 'agentPresets', 'webServer', 'connection', 'tools', 'subagents', 'sessions', 'goals']
 
-const state = { parentId: null, error: null }
+const state = { parentId: null, error: null, rounds: new Map(), settlements: [], ordinaryId: null }
 
 function json(res, value, status = 200) {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' })
   res.end(JSON.stringify(value))
+}
+
+function body(req) {
+  return new Promise(resolve => {
+    const chunks = []
+    req.on('data', chunk => chunks.push(chunk))
+    req.on('end', () => {
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')) } catch { resolve({}) }
+    })
+  })
 }
 
 export function apply(ctx) {
@@ -35,6 +45,16 @@ export function apply(ctx) {
   }
   ctx.llm.registerAdapter(['li-deterministic'], adapter)
 
+  // Observe what actually enters the parent conversation.
+  ctx.on('session/event', (session, event) => {
+    const message = event?.data?.message ?? event?.data
+    if (event?.type !== 'user/message') return
+    if (message?.source?.kind === 'goal') state.rounds.set(session.id, (state.rounds.get(session.id) ?? 0) + 1)
+    if (message?.source?.kind === 'subagent-settled') {
+      state.settlements.push({ session: session.id, sender: message.source.senderSessionId, at: Date.now() })
+    }
+  })
+
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix', path: '/probe-behavior',
     handler(req, res) {
@@ -55,6 +75,69 @@ export function apply(ctx) {
               state.handle = handle
             }
             json(res, { ok: true, id: state.parentId })
+            return
+          }
+          if (command === 'goal-start') {
+            const parent = ctx.agents.get(state.parentId)
+            const goal = ctx.goals.create(parent, { objective: 'PROBE goal continuation', maxGoalRounds: 6 })
+            json(res, { ok: true, goal: goal?.id ?? null, rounds: state.rounds.get(parent.id) ?? 0 })
+            return
+          }
+          if (command === 'stats') {
+            const parent = ctx.agents.get(state.parentId)
+            let goal = null
+            try {
+              const view = ctx.goals.get(parent)
+              goal = view === undefined ? null : { id: view.id ?? view.goal?.id ?? null, phase: view.phase ?? view.goal?.phase ?? null }
+            } catch {}
+            json(res, {
+              ok: true,
+              rounds: state.rounds.get(parent.id) ?? 0,
+              settlements: state.settlements.filter(item => item.session === parent.id),
+              ordinaryId: state.ordinaryId,
+              goal,
+            })
+            return
+          }
+          if (command === 'wait-idle') {
+            const request = await body(req)
+            const deadline = Date.now() + (request.timeoutMs ?? 22000)
+            let status = null
+            while (Date.now() < deadline) {
+              const agent = ctx.agents.get(request.childId)
+              status = agent?.status ?? 'gone'
+              if (status !== 'running') break
+              await new Promise(resolve => setTimeout(resolve, 150))
+            }
+            json(res, { ok: true, status })
+            return
+          }
+          if (command === 'cold-resume') {
+            const request = await body(req)
+            const parent = ctx.agents.get(state.parentId)
+            try {
+              const messageId = await ctx.subagents.sendMessage(parent, request.childId,
+                [{ type: 'text', text: 'PROBE_FOLLOWUP 再补一句' }], { signal: AbortSignal.timeout(15000) })
+              json(res, { ok: true, messageId })
+            } catch (error) {
+              json(res, { ok: false, error: String(error?.message ?? error) }, 500)
+            }
+            return
+          }
+          if (command === 'ordinary-child') {
+            const parent = ctx.agents.get(state.parentId)
+            const started = await ctx.subagents.startActivation({
+              provider: 'spawn',
+              delivery: 'parent',
+              label: 'ordinary probe work',
+              parent,
+              prompt: [{ type: 'text', text: 'PROBE_ORDINARY work' }],
+              signal: AbortSignal.timeout(20000),
+              agentOptions: { provider: 'li-deterministic', model: 'mock' },
+            })
+            state.ordinaryId = started.childId
+            await Promise.race([started.result, new Promise(resolve => setTimeout(resolve, 15000))])
+            json(res, { ok: true, childId: started.childId })
             return
           }
           if (command === 'tools') {

@@ -110,6 +110,48 @@ if (baseUrl) {
       await step('send-to-guide', async () => (await post('/probe-behavior/tools', { name: 'send_message', arguments: { agent: guideName, message: 'probe' } })).body)
       await step('interrupt-guide', async () => (await post('/probe-behavior/tools', { name: 'interrupt_agent', arguments: { agent: guideName } })).body)
     }
+
+    // Fill the guidance cap (maxGuides=4): start-raw + panel-start + 2 more.
+    for (let index = 0; index < 2; index += 1) {
+      await step(`extra-guide-${index + 1}`, async () => (await post('/guide/api/start', { sessionId, question: `PROBE_HOLD extra ${index + 1}` })).body)
+    }
+    await step('fifth-guide-refused', async () => (await post('/guide/api/start', { sessionId, question: 'PROBE_HOLD fifth' })).body)
+
+    // Goal continuation must not wait for a running guidance child.
+    await step('goal-start', async () => (await post('/probe-behavior/goal-start', {})).body)
+    const roundDeadline = Date.now() + 8000
+    let rounds = 0
+    while (Date.now() < roundDeadline) {
+      const stats = (await post('/probe-behavior/stats', {})).body
+      rounds = stats?.rounds ?? 0
+      if (rounds >= 2) break
+      await new Promise(resolve => setTimeout(resolve, 200))
+    }
+    result.steps.push({ name: 'goal-rounds-while-guide-runs', rounds })
+
+    // Cold resume the guidance child, then check the parent conversation.
+    await step('guide-idle', async () => (await post('/probe-behavior/wait-idle', { childId, timeoutMs: 22000 }, 26000)).body)
+    const before = (await post('/probe-behavior/stats', {})).body
+    await step('cold-resume', async () => (await post('/probe-behavior/cold-resume', { childId }, 20000)).body)
+    await new Promise(resolve => setTimeout(resolve, 3500))
+    const after = (await post('/probe-behavior/stats', {})).body
+    result.steps.push({
+      name: 'settlement-after-cold-resume',
+      settlementsBefore: before?.settlements?.length ?? 0,
+      settlementsAfter: after?.settlements?.length ?? 0,
+      guideSettlements: (after?.settlements ?? []).filter(item => item.sender === childId).length,
+      rounds: after?.rounds ?? null,
+    })
+
+    // Control: an ordinary child with parent delivery must produce a notice.
+    await step('ordinary-child', async () => (await post('/probe-behavior/ordinary-child', {}, 25000)).body)
+    await new Promise(resolve => setTimeout(resolve, 2500))
+    const control = (await post('/probe-behavior/stats', {})).body
+    result.steps.push({
+      name: 'settlement-control',
+      ordinaryId: control?.ordinaryId ?? null,
+      settlements: (control?.settlements ?? []).map(item => item.sender),
+    })
     await step('state-during', async () => (await post('/guide/api/state', { sessionId })).body)
   }
 }

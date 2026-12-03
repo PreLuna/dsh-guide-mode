@@ -12,6 +12,7 @@
 - **O6 在 0.2.2 上按 Agent scope 生效。** 0.2.2 的工具注册在 Agent scope 里，`tools.get(name)`（不传 scope）只查全局视图、恒为 `undefined`；投影改为遍历 `agents.list()` + `tools.view(agent)` 逐个包装定义（同一函数对象只包一次），并在 `agent/created`、`tools/change` 时重扫。隔离真实 Host 实测：`list_agents` 不再出现指导行，`send_message`/`interrupt_agent` 指向指导会被拒并返回 `CONTROL_DENY_REASON`。
 - **任务页会显示指导会话，这是预期。** 指导会话是本地子代理，0.2.2 的 subagent catalog 一定收录（`Local children always enter the parent catalog`），没有公开 seam 可以隐藏；设计文档 §4.2 已把"宿主没有隐藏成员能力"列为必要成本。旧版靠改 `dsh-better-sidebar` 的 tab 组件隐藏，路线 B 不再走这条路。
 - 隔离 profile 的默认 preset 只暴露 `list_agents`/`send_message`，没有 `interrupt_agent`；投影会把它标成 `exposed: 0`，出现时同样拦截。
+- 2026-12-03 在一个隔离真实宿主里实测了四条关键行为：第 5 个指导被拒；指导在跑时 goal 轮次照常推进（同一条件下公共 `waitForTreeWork` 会阻塞）；冷恢复后指导的结算不进主对话（普通子代理的结算仍会进，作为对照）。这些是脚本实测，不是 GUI 观感；任务页显示指导会话仍属已知边界。
 - 模型接口契约 2，项目 schema 2；兼容读取 schema 1，写入前迁移并备份。旧模型参数已移除，不能依赖旧工具描述继续调用。
 - 当前权限只来自宿主人类命令。项目文件、观察记录、技能同意、完成标记都不能签发权限。
 - 指导默认讨论不落盘；读、刷新和推荐工具均只读。观察来源仍需要模型如实记录，不是系统证明模型理解全部历史。

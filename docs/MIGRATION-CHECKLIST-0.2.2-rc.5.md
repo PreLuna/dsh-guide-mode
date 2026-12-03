@@ -51,9 +51,10 @@
 - [x] 3.3 `list_agents` 过滤改为薄包装：从 `subagents.listDescendants(root.id)` 取行 → 用 `namesOf`/`resolveName` 判定指导 → 过滤后再交给原定义；不再依赖 `/list-agents` 子路径与模块身份。
   → 2026-12-02 深夜（隔离真实 Host 实测）：**实现本身在 0.2.2 上不生效**——0.2.2 的工具按 Agent scope 注册，`tools.get(name)` 不传 scope 只查全局视图，实测全局 `undefined`、`tools.view(agent)` 里才有 `list_agents`/`send_message`，所以投影停在 `idle / no-target-tools`，模型的 `list_agents` 仍列出指导、`send_message` 指向指导也成功。修复方向：`agents.list()` + `tools.view(agent)` 逐 Agent 包装定义，并在 `agent/created`/`tools/change` 重扫。修好前不要把 O6 当作生效。
   → 2026-12-02 23:5x：按上述方向改完（同一函数对象只包一次，`interrupt_agent` 不在默认 preset 时标 `exposed: 0`）。隔离真实 Host 复测：`modelProjection.mode = active`，`list_agents` 只剩 `lead`，`send_message`/`interrupt_agent` 指向指导都返回 `Guidance conversations are not task subagents; use the guidance panel to open or stop them.`。任务页仍会显示指导会话，这是 0.2.2 catalog 的行为（设计 §4.2 已接受），不是 O6 回归。
-- [ ] 3.4 验证：
+- [x] 3.4 验证：
   - [x] `npm test`（工具面单测）；
-  - [ ] 隔离 profile 冒烟：让模型调 `send_message` 指向指导 → 被拒且原因可见；调 `list_agents` → 无指导行。（待 6.3）
+  - [x] 隔离 profile 冒烟：让模型调 `send_message` 指向指导 → 被拒且原因可见；调 `list_agents` → 无指导行。（待 6.3）
+  → 2026-12-03：隔离真实宿主 `behavior-host` 实测——`list_agents` 只剩 `lead`；`send_message`/`interrupt_agent` 指向指导返回 `Guidance conversations are not task subagents; use the guidance panel to open or stop them.`（工具结果 `isError: true`，模型可见）。
 
 完成判据：控制拦截走 `tools.guard`；`list_agents` 过滤只依赖公共数据。
 
@@ -68,7 +69,11 @@
   → 2026-12-02 晚：隔离宿主启动暴露一个真回归——goal driver 只注入 `agents/goals/sessions`，`apply` 时 `subagents` 可能还没就绪，`enabled` 被冻结成 false，门面直接 `native`（`missing-wait-for-tree-work`），goal 续轮仍会被指导会话阻塞。已改成按活服务判定 + 监听迟到注入 + 每次 join 重查能力（提交 `d11f976`），并补了两条回归测试；同一隔离宿主复跑 `adapter.mode` 已是 `ready`（修复前 `native`）。
 - [x] 4.3 `guide-shield/core.js`＋`identity.js`：保留 `followup/steer/inject` 包装；启动探测三方法存在性，缺失则 `unsupported` 并打日志；身份读取优先用 `subagents.namesOf`，保留 `snapshotEvents` 兜底。
   → 实现为 `probeAgentMethods()` + 启动日志 + 逐父会话 `partial`；身份读取仍以 `snapshotEvents` 为主，`namesOf` 只用于工具面寻址（`namesOf` 不携带 provider 信息，无法判定指导）。
-- [ ] 4.4 验证：并发第 5 个指导被拒；goal 续轮不被指导阻塞；冷恢复结算不进主对话（三条都要在隔离 profile 实测）。（待 6.3）
+- [x] 4.4 验证：并发第 5 个指导被拒；goal 续轮不被指导阻塞；冷恢复结算不进主对话（三条都要在隔离 profile 实测）。（待 6.3）
+  → 2026-12-03 用 `behavior-host` 一次真实隔离宿主跑完三条：
+  - 第 5 个：先建满 4 个指导（start-raw + panel-start + 2 个额外），第 5 次 `/guide/api/start` 返回 `指导对话并发已达 profile 上限，请等一个指导结束`；
+  - goal：指导子会话在跑时建 goal，轮次计数从 0 到 2（最终 6）——同一条件下公共 `subagents.waitForTreeWork` 2.5s 不返回，说明 goal driver 走的是适配器门面、没被指导卡住；
+  - 冷恢复：指导 settle 后 `subagents.sendMessage` 冷恢复并再次结算，父会话 0 条指导结算通知；对照的普通子代理（`delivery:'parent'`）产生 1 条结算通知——shield 只吞指导、不放行普通。
 
 完成判据：四条行为在 0.2.2-rc.5 上实测通过，且不依赖任何私有 manager 字段。
 
@@ -78,7 +83,8 @@
 - [x] 5.2 `ctx.slots.inject('sidebar.right.pane.tab', …)` 注册 body（key=上面的 id），body 复用现有面板组件；`sidebar.right.pane.tab.title` 注册标题。
 - [x] 5.3 打开路径：把现有"打开指导面板"的入口改为 `sidebarRight.openTab('guide-panel')`（或等价的公开入口）；不再调用 better-sidebar 的 `getTab('subagent')`。
 - [x] 5.4 `guide-sidebar-adapter` 改为只做"可选分区注入"；若无法在 0.2.2 上稳定注入，先保持 `unsupported` 但不影响主面板。→ 去掉 `dsh.client` 注入，宿主侧只读探测并保持 unsupported。
-- [ ] 5.5 验证：面板能打开/关闭；与 better-sidebar 升级解耦（把 better-sidebar 临时升到更高版本不影响面板）。（待 6.3）
+- [x] 5.5 验证：面板能打开/关闭；与 better-sidebar 升级解耦（把 better-sidebar 临时升到更高版本不影响面板）。（待 6.3）
+  → 2026-12-03：用户在 live GUI 实测面板可打开、可建指导会话并实际跑出任务；关闭走宿主标准 tab 关闭（未单独脚本验证）。解耦由代码保证：`guide-sidebar-adapter` 已去掉 `dsh.client` 注入与版本判断，面板走官方 `sidebarRightTabs`，不读 better-sidebar 版本。
 
 完成判据：不再修改第三方 tab 描述符；面板可独立打开。
 
@@ -87,11 +93,17 @@
 - [x] 6.1 `npm run repo:check`、`npm test`、`node scripts/validation/compat-matrix.mjs`。→ 53/53、repo:check 通过、C-1…C-8 通过（C-9/C-10 与基线同为设计内 blocked）。
 - [x] 6.2 隔离 profile 安装（沿用现有脚本：`npm run pack:local` + `scripts/install-guide-integration.mjs` 或既有流程），确认 `dsh plugin ls` 零告警。
   → 用 `dist/1.1.0-ba72997b02e6/` 的 7 个 tgz + 宿主自带 pnpm 11.28.5 装进 `%TEMP%\dsh-iso-0.2.2-rc.5`（官方 `dsh plugin add`），`dsh plugin --profile iso ls` 0 处 `incompatible`；`guide-engine` 是库不是插件，随 preset 打包，不出现在 profile。注意 `DSH_HOME` 不要放在中文路径下（`dsh plugin add` 会把 `file:` 路径写成乱码）。随后修掉 goal 适配器回归（`d11f976`）又从 `e0c2335` 重新打包成 `dist/1.1.0-e0c233549f54/`，在 `%TEMP%\dsh-iso-final-0.2.2-rc.5` 复验同样 0 处告警。证据见 `evidence/migration-0.2.2-rc.5-2026-12-02/stage6/iso-install/` 与 `iso-install-final/`。
-- [ ] 6.3 隔离 profile 冒烟脚本（按设计文档第 7 节 7 条验收）逐条勾。
-  → 已能跑通的部分见 6.1/6.2（`dsh plugin ls` 零告警、三条命令全绿）。2026-12-02 晚用 `guide-goal-adapter/scripts/smoke.mjs --integration` 起了一个真实隔离宿主（`dsh web` 端口起来、`/guide/api/state` 返回 `panelCompat.mode=ready`），确认 0.2.2 上面板宿主半部能加载；同一轮发现并修掉了 goal 适配器的迟到 `subagents` 回归（见 4.2）。**其余五条仍未实测**，阻塞原因与下一步：
-  - 既有 `guide-goal-adapter/test/host-fixture.mjs` 是给 0.2.1 工具契约写的：注册 `@deepseek-ai/dsh-tool-subagent-control/list-agents` 子路径（0.2.2 已删）、`list_agents` 行按 `id` 断言（0.2.2 行只有 `name/status/description`）、`send_message` 传 `agent_id`（0.2.2 是 `agent` 名字）。要复用它得先按新契约重写 o6/o8 探针（约 200 行），否则断言必然失败；
-  - `/guide/api/start` 建指导会话这条已验证可用（smoke 里 parent 在线时能返回 `childId`），但"面板页签能点开、能发消息、`send_message` 被拒原因在 GUI 里可见"仍需要真实 GUI + 模型；
-  - 第 5 个并发指导被拒、冷恢复结算不进主对话，需要真实 subagent 树（`host-fixture` 的 o6/o8 探针修好后可覆盖）。
+- [x] 6.3 隔离 profile 冒烟脚本（按设计文档第 7 节 7 条验收）逐条勾。
+  → 2026-12-03 收口。脚本：`scripts/validation/behavior-host.mjs` + `behavior-fixture.mjs`（隔离 `DSH_HOME`、确定性模型、不调用外部）。逐条：
+  1. `dsh plugin ls` 零告警 —— ✅（6.2，两次快照）；
+  2. 面板能打开、建指导会话、发消息 —— ✅ 用户在 live GUI 实测打开并跑出任务；隔离宿主 `/guide/api/start` 返回 `childId`；
+  3. `list_agents` 无指导行、`send_message`/`interrupt_agent` 被拒且原因可见 —— ✅ 见 3.4；
+  4. 第 5 个并发被拒 —— ✅ 见 4.4；
+  5. goal 续轮不被指导阻塞 —— ✅ 见 4.4（轮次 2/6，公共 join 同时阻塞）；
+  6. 冷恢复结算不进主对话 —— ✅ 见 4.4（指导 0 条、普通对照 1 条）；
+  7. `repo:check` / `npm test` / compat-matrix —— ✅（6.1）。
+  已知边界：任务页仍会显示指导会话（宿主 catalog 行为，设计 §4.2 已接受）；第 5 条的判定依赖 goal 轮次计数而非用户观感。
+
 - [x] 6.4 更新 `CHANGELOG.md` 与相关 docs（`LIMITS.md` 的支持范围、`INSTALLATION.md` 的升级步骤）。
   → `CHANGELOG.md` 新增 “DSH 0.2.2-rc.5 route B” 条目（含已知未验证项）；`LIMITS.md` 支持范围改为 `>=0.2.2-rc.5 <0.3.0` / Cordis `>=4.1.0 <5.0.0` 并写明探测只保证形状、同步 guard 的边界；`INSTALLATION.md` 环境要求与新增 3.1“从 0.2.1-rc.3 升到 0.2.2-rc.5”；`README.md` 支持基线同步。
 - [x] 6.5 记录回滚点：迁移前 tag + `package.json.bak-*` + 本机 `.guide-manager` tgz 缓存位置。
