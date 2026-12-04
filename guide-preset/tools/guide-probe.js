@@ -89,7 +89,7 @@ async function changes(ctx, exec, cwd, args) {
   // reported in its 8.3 short form (RUNNER~1) while Git prints the long form.
   let gitRoot = null
   try { gitRoot = realpathSync(root.stdout.trim()) } catch { gitRoot = null }
-  if (root.truncated || gitRoot === null || canonical(gitRoot) !== canonical(realpathSync(cwd))) throw new Error('GUIDE_PROBE_ROOT: Git 工作区根目录不匹配')
+  if (root.truncated || gitRoot === null || canonical(gitRoot) !== canonical(realpathSync(cwd))) throw new Error(`GUIDE_PROBE_ROOT: Git 工作区根目录不匹配 [cwd=${cwd}; stdout=${JSON.stringify((root.stdout ?? '').slice(0, 300))}; truncated=${root.truncated}; realpath=${gitRoot === null ? 'null' : gitRoot}]`)
   // status/diff may invoke clean/process filters even with --no-ext-diff and
   // --no-textconv. Enumerating configuration keys does not run those filters.
   const filters = await query([...gitOptions, 'config', '--includes', '--null', '--name-only', '--get-regexp', '^filter\\.'], [0, 1])
