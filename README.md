@@ -23,19 +23,19 @@
 
 2026-12-03：面板创建、O6（隐藏指导行 + 拒绝控制工具）、第 5 个并发拒绝、goal 续轮、冷恢复结算、manager 页后端均已在隔离真实宿主实测通过；用户已在 live GUI 确认面板建会话可用。同日完成 6.6：desktop profile 由 `link:` 改为 `dist/1.1.0-4b325cee0660` 的 tgz 冷安装，兼容门零告警，其余依赖与全局技能不变。
 
-2026-12-04：版本提升并重新打包——preset `1.4.8`、shield/admission/panel/sidebar-adapter/goal-adapter `1.2.2`、manager `1.4.3`；manager 的 `dshGuide.components` 基线同步为同一组合（此前仍是 persona-only preset `1.2.1`），并生成 `release-catalog.json` / `manager-catalog.json`。本机 live desktop 仍是上一版快照，未重装。
+2026-12-04：版本提升并重新打包——preset `1.4.8`、shield/admission/panel/sidebar-adapter/goal-adapter `1.2.2`、manager `1.4.3`；manager 的 `dshGuide.components` 基线同步为同一组合。同日发布 **`guide-v1.7.0`**（GitHub Release，11 个资产，含历史包共 32 个 artifact），之后用户可在「插件 → 指导」页统一安装/升级。本机 live desktop 仍是上一版快照，未重装。
 
 | 项目 | 值 |
 |---|---|
-| 仓库记录的已发布 Release | `guide-v1.6.1` |
-| manager | `1.4.3`（本地待发布；live `1.4.2`） |
+| 仓库记录的已发布 Release | `guide-v1.7.0`（2026-12-04 发布） |
+| manager | `1.4.3`（已发布；live desktop 仍 `1.4.2`） |
 | 发布六组件基线 | `1.2.2`（preset `1.4.8`）；live 仍为 preset `1.4.7` / 其余 `1.2.1` |
 | 支持基线 | DSH `>=0.2.2-rc.5 <0.3.0`、Cordis `>=4.1.0 <5.0.0`；better-sidebar 不再是面板必需 |
 | 分发 | GitHub Releases；npm 未发布，包为 `private:true` / `UNLICENSED` |
 
 manager 1.4.2 / `guide-v1.6.1` 的发布与自升级是历史已完成事项；本机新 preset 的冷安装与该发布组合分别记录。个人安装通过不代表 manager 的发布清单已经纳入新 preset。
 
-> 【历史】九工具适配层尚未进入上述已发布组合：该 Release 的 preset 1.2.1 仍是 persona-only；本机当前使用经过包、安装文件与加载核对的本地 1.4.7。按旧发布基线重装/修复 preset 会退回旧行为，发行收口单独归为 IR-16，见 [问题汇总](docs/ISSUE-REVIEW.md)。2026-12-04 起 manager 的组件基线已同步到 preset 1.4.8 / 其余 1.2.2，但尚未创建 GitHub Release。
+> 【历史】九工具适配层尚未进入上述已发布组合：该 Release 的 preset 1.2.1 仍是 persona-only；本机当前使用经过包、安装文件与加载核对的本地 1.4.7。按旧发布基线重装/修复 preset 会退回旧行为，发行收口单独归为 IR-16，见 [问题汇总](docs/ISSUE-REVIEW.md)。2026-12-04 起 manager 的组件基线已同步到 preset 1.4.8 / 其余 1.2.2，并已发布 `guide-v1.7.0`（含历史包）。
 
 > 本轮文档整理没有发布新包，也不改变本机安装。
 
