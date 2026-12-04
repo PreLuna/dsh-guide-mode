@@ -1,13 +1,18 @@
-/* 历史代码（0.2.1-rc.3）：better-sidebar 客户端接管壳。
- * 0.2.2-rc.5 起不再注入（package.json 无 dsh.client），宿主不会加载，也不参与 npm test。
- * 保留仅作历史追溯；现行行为见 index.js 的只读探测。 */
+/* 历史代码（0.2.1-rc.3）：better-sidebar 客户端入口模板，仅供 scripts/build.mjs 生成 client.js。
+ * 0.2.2-rc.5 起不注入、不加载、不参与 npm test；保留仅作历史追溯。 */
 window.__ModuleLoader__.load({
   id: '@local/dsh-guide-sidebar-adapter',
   factory(require) {
     const React = require('react')
     const h = React.createElement
     const { tearDownEntryFiber } = require('@deepseek-ai/dsh-client-modules')
-    /** Own code only. The build embeds this file into the client factory. */
+    /**
+ * 历史代码（0.2.1-rc.3）：better-sidebar 任务视图的 registry/facade 实现。
+ * 0.2.2-rc.5 起面板改用官方 sidebarRightTabs，本文件不再被 index.js 引用、不被宿主加载，
+ * 也不参与根 npm test；保留仅作历史追溯。
+ *
+ * Own code only. The build embeds this file into the client factory.
+ */
 function createTaskRegistry() {
   const filters = new Set(), sections = new Map(), listeners = new Set()
   let revision = 0
