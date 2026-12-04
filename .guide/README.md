@@ -1,6 +1,6 @@
 # `.guide/` 项目记忆
 
-> 当前契约：preset 1.4.7，项目 schema 2、九工具，见 [当前规则](../docs/GUIDE-STATE.md)。下面的四工具/旧授权说明保留为历史，不覆盖当前行为。迁移原文保存在本地 migrations/；W5 已于 2026-11-29 由用户确认验收通过，项目记录为 done；未做 guide_verify 汇总，不记 verified。
+> 当前契约：preset 1.4.8（仓库版本；本机 desktop 仍为 1.4.7，重装后生效），项目 schema 2、九工具，见 [当前规则](../docs/GUIDE-STATE.md)。下面的四工具/旧授权说明保留为历史，不覆盖当前行为。迁移原文保存在本地 migrations/；W5 已于 2026-11-29 由用户确认验收通过，项目记录为 done；未做 guide_verify 汇总，不记 verified。
 
 这个目录存放**本项目**的长期记忆，跨指导线程/主会话共享；不是插件的内部存储。
 

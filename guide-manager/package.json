@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-guide-manager",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "private": true,
   "type": "module",
   "description": "Product manager for the DSH guidance mode components with link-source migration, hard-interrupt recovery and cache rebuild",
@@ -75,39 +75,39 @@
     "controlSchema": 1,
     "dataSchema": 1,
     "product": "dsh-guide-mode",
-    "release": "1.2.1",
+    "release": "1.2.2",
     "readOnly": false,
     "actionScope": "phase-4",
     "components": {
       "@local/dsh-guide-preset": {
         "component": "preset",
         "contract": 1,
-        "version": "1.2.1"
+        "version": "1.4.8"
       },
       "@local/dsh-guide-shield": {
         "component": "shield",
         "contract": 1,
-        "version": "1.2.1"
+        "version": "1.2.2"
       },
       "@local/dsh-guide-admission": {
         "component": "admission",
         "contract": 1,
-        "version": "1.2.1"
+        "version": "1.2.2"
       },
       "@local/dsh-guide-panel": {
         "component": "panel",
         "contract": 1,
-        "version": "1.2.1"
+        "version": "1.2.2"
       },
       "@local/dsh-guide-sidebar-adapter": {
         "component": "sidebar",
         "contract": 1,
-        "version": "1.2.1"
+        "version": "1.2.2"
       },
       "@local/dsh-guide-goal-adapter": {
         "component": "goal",
         "contract": 1,
-        "version": "1.2.1"
+        "version": "1.2.2"
       }
     },
     "edges": [

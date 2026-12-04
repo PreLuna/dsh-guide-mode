@@ -87,7 +87,7 @@ manager 可以单独运行，不要求六个组件已安装。
 5. 任一为 `unsupported` 时先看 `reason`：`missing-host-contract` / `tools-guard-unavailable` / `subagents-unavailable` 通常意味着装的是旧包或宿主不是 0.2.2，不要用 `allow-version` 掩盖。
 6. 回滚：退出 DSH，恢复上面备份的四文件和 `.guide-manager/`，再装回旧 tgz。
 
-注意：本轮私有快照沿用原版本号（preset `1.4.7`、其余 `1.2.1`、manager `1.4.2`），也就是同一版本号换了字节。正式发布前必须升版本号——manager 的发布/升级会拒绝同版本替换。
+注意：**【历史】2026-12-03 的私有快照沿用原版本号（preset `1.4.7`、其余 `1.2.1`、manager `1.4.2`），同一版本号换了字节。2026-12-04 已升到 preset `1.4.8`、其余 `1.2.2`、manager `1.4.3`，重新打包并生成 `release-catalog.json` / `manager-catalog.json`；manager 的 `dshGuide.components` 基线已同步到该组合。正式发布仍需走 GitHub Release 流程。**
 
 ## 4. 恢复旧版本
 

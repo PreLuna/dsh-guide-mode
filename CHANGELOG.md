@@ -2,6 +2,12 @@
 
 > 2026-12-01 documentation consolidation: freeze runtime changes, installation and additional unchanged-model trials while reviewing historical issues. Current ownership and calibrated conclusions live in docs/ISSUE-REVIEW.md. This is not a new package release; historical entries describe their own build/install stages.
 
+## Version bump to 1.4.8 / 1.2.2 / 1.4.3 — 2026-12-04 (local release preparation; not published)
+
+- Stop reusing the old bytes under the old versions: preset `1.4.8`, shield/admission/panel/sidebar-adapter/goal-adapter `1.2.2`, manager `1.4.3`.
+- `guide-manager`'s `dshGuide.components` pins now match this set instead of the persona-only preset `1.2.1` baseline, and `dshGuide.release` is `1.2.2`. This closes the long-standing baseline mismatch (IR-16) at the manifest level; the actual GitHub Release is still separate.
+- Repack from the committed tree (`dist/1.1.0-<commit>`) and generate the manager artifacts: `release-catalog.json` (schema 1, six components), `manager-catalog.json` (schema 3), `manager-config.json` and a manifest. No Release was created and no profile was changed.
+
 ## DSH 0.2.2-rc.5 route B — 2026-12-02 (unpublished; local checks and isolated install pass, GUI acceptance pending)
 
 - Stop pinning one host build: every installable package now declares `engines.dsh: ">=0.2.2-rc.5 <0.3.0"` and wide `@deepseek-ai/dsh-*` peer ranges (Cordis `>=4.1.0 <5.0.0`). The compatibility gate reads only `engines.dsh`, so a patch release no longer disqualifies a package by itself.
