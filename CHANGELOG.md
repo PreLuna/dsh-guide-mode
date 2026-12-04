@@ -6,7 +6,8 @@
 
 - Stop reusing the old bytes under the old versions: preset `1.4.8`, shield/admission/panel/sidebar-adapter/goal-adapter `1.2.2`, manager `1.4.3`.
 - `guide-manager`'s `dshGuide.components` pins now match this set instead of the persona-only preset `1.2.1` baseline, and `dshGuide.release` is `1.2.2`. This closes the long-standing baseline mismatch (IR-16) at the manifest level; the actual GitHub Release is still separate.
-- Repack from the committed tree (`dist/1.1.0-<commit>`) and generate the manager artifacts: `release-catalog.json` (schema 1, six components), `manager-catalog.json` (schema 3), `manager-config.json` and a manifest. No Release was created and no profile was changed.
+- Repack from the committed tree (`dist/1.1.0-8849c9a5d5bf`) and generate the manager artifacts: `release-catalog.json` (schema 1, six components, hash `93b95c73…`), `manager-catalog.json` (schema 3), `manager-config.json` and a manifest. No Release was created and no profile was changed.
+- Validate the catalogs with `scripts/validation/validate-release-catalog.mjs` (`readCatalog` + `readManagerCatalog`), then rerun the isolated execution rehearsal against the new snapshot: live manager state now reports `expected == installed` for every component (panel 1.2.2, preset 1.4.8, …), the execution plan has no blockers, and the new host verifies `verified-running` / `completed`.
 
 ## DSH 0.2.2-rc.5 route B — 2026-12-02 (unpublished; local checks and isolated install pass, GUI acceptance pending)
 

@@ -73,7 +73,10 @@ try {
     const output = await runtime.run(context, args)
     if (output.exitCode !== 0 || output.timedOut) throw new Error(`pnpm failed: ${output.logPath ?? output.output ?? output.exitCode}`)
   }
-  const managerTgz = join(dist, 'local-dsh-guide-manager-1.4.2.tgz')
+  const snapshotManifest = read(join(dist, 'manifest.json'))
+  const managerArtifact = snapshotManifest.artifacts.find(item => item.name === '@local/dsh-guide-manager')
+  if (!managerArtifact) throw new Error(`manager artifact missing in ${dist}`)
+  const managerTgz = join(dist, managerArtifact.file)
   await runPnpm(['add', cacheArtifact(profile, { file: managerTgz, sha256: sha256(managerTgz) }), '--save-exact', '--config.auto-install-peers=false', '--ignore-scripts'])
   const managerManifest = readJson(join(profile, 'package.json'))
   const bundles = managerManifest.dsh?.profile?.bundles ?? []
@@ -84,7 +87,7 @@ try {
   record('profile-and-manager', profile)
 
   // 2. Release catalog + staged install pending (what the install page stages).
-  const manifest = read(join(dist, 'manifest.json'))
+  const manifest = snapshotManifest
   const byPackage = new Map(manifest.artifacts.filter(item => item.name).map(item => [item.name, item]))
   const catalogPath = join(out, 'release-catalog.json')
   writeJson(catalogPath, {
@@ -214,7 +217,7 @@ try {
         manager: value?.manager?.mode ?? null,
         installation: value?.installation?.verification ?? null,
         execution: value?.execution?.task ? { status: value.execution.task.status, error: value.execution.task.error ?? null } : null,
-        components: (value?.components ?? []).map(item => `${item.key ?? item.component ?? '?'}:${item.status}`),
+        components: (value?.components ?? []).map(item => `${item.key ?? item.component ?? '?'}:${item.status}:exp=${item.expectedVersion ?? '?'}:inst=${item.version ?? '?'}`),
       }
       if (['completed', 'failed'].includes(final.execution?.status)) break
     }

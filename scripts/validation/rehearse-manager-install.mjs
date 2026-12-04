@@ -69,7 +69,10 @@ try {
   }
 
   // 2. Install the manager itself first (the page must exist before components).
-  const managerTgz = join(dist, 'local-dsh-guide-manager-1.4.2.tgz')
+  const snapshotManifest = read(join(dist, 'manifest.json'))
+  const managerArtifact = snapshotManifest.artifacts.find(item => item.name === '@local/dsh-guide-manager')
+  if (!managerArtifact) throw new Error(`manager artifact missing in ${dist}`)
+  const managerTgz = join(dist, managerArtifact.file)
   if (!existsSync(managerTgz)) throw new Error(`manager tgz missing: ${managerTgz}`)
   await runPnpm(['add', cacheArtifact(profile, { file: managerTgz, sha256: sha256(managerTgz) }), '--save-exact', '--config.auto-install-peers=false', '--ignore-scripts'])
   const managerManifest = readJson(join(profile, 'package.json'))
@@ -81,7 +84,7 @@ try {
   result.steps.push({ name: 'manager-installed', ok: true, value: readJson(join(profile, 'package.json')).dependencies['@local/dsh-guide-manager'] })
 
   // 3. Release catalog from the dist snapshot (6 installable components).
-  const manifest = read(join(dist, 'manifest.json'))
+  const manifest = snapshotManifest
   const byPackage = new Map(manifest.artifacts.filter(item => item.name).map(item => [item.name, item]))
   const components = COMPONENTS.map((definition) => {
     const artifact = byPackage.get(definition.package)
