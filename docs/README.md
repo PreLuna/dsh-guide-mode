@@ -1,6 +1,6 @@
 # 文档
 
-当前处于文档整理与统一研究阶段，保持本机 preset 1.4.7 / guide 5.5，不追加代码微调、安装或同版复测。先读 [历轮问题与原因汇总](ISSUE-REVIEW.md)，需要代码事实再看 [契约](GUIDE-STATE.md)，需要原始轮次再看 [测试记录](INTEGRATION-TEST.md)。
+2026-12-04：`guide-v1.7.0` 已发布（preset 1.4.8 / 组件 1.2.2 / manager 1.4.3），本机已升级、guide skill 5.5 已同步。以下历史口径保留。先读 [历轮问题与原因汇总](ISSUE-REVIEW.md)，需要代码事实再看 [契约](GUIDE-STATE.md)，需要原始轮次再看 [测试记录](INTEGRATION-TEST.md)。
 
 > **标注说明（2026-12-03）**：上一段是 2026-12-01 的历史状态。此后运行时已迁到 DSH 0.2.2-rc.5（见 [迁移清单](MIGRATION-CHECKLIST-0.2.2-rc.5.md)），并完成了 O6、准入、goal、shield、manager 的实测；受影响的旧文档用 **【历史】** / **【现状】** 标注，旧实现不删除、只标注。
 

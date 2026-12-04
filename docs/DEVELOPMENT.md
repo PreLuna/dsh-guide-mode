@@ -101,26 +101,24 @@ pwsh -File scripts/apply-profile.ps1 ...
 
 ## 7. 发布
 
-```powershell
-npm run manager:remote-release -- `
-  --repository PreLuna/dsh-guide-mode `
-  --commit <full-sha> `
-  --tag guide-vX.Y.Z `
-  --history-if-present <published-history> `
-  --output dist/remote-X
+两条路径，**先有 tag 才有草稿**：
 
+1. **tag 触发（推荐）**：推送 `guide-vX.Y.Z` 标签，`private-guide-release` 工作流会跑 `repo:check` / `npm test` / `build:check`、导出线上历史、构建 bundle、上传草稿。
+2. **手动 dispatch**：`gh workflow run release.yml -f source_ref=<ref> -f release_tag=<tag> -f operation=draft|publish -f channel=stable`。
+   `operation=draft` 要求 tag 已存在（draft 不会创建 tag，否则 `release-tag-not-found`）；`operation=publish` 才会把 `make_latest` 置为 true。
+
+本地预览（不发布）：
+
+```powershell
+npm run manager:remote-release -- --repository PreLuna/dsh-guide-mode --commit <full-sha> --tag guide-vX.Y.Z --history-if-present <published-history> --output dist/remote-X
 npm run manager:github-release -- verify --bundle dist/remote-X
-npm run manager:github-release -- draft --bundle dist/remote-X --execute
-npm run manager:github-release -- publish --bundle dist/remote-X --execute
 ```
 
 要求：
 
-- 从明确提交构建；
-- 保留旧版本/组合历史；
-- 同版本不同字节拒绝；
-- 发布 token 只从环境变量读取；
-- 正式发布必须显式 `--execute`。
+- 从明确提交构建；保留旧版本/组合历史；同版本不同字节拒绝；
+- 发布 token 只从环境变量读取；正式发布必须显式 `--execute`；
+- CI 在 windows-latest 必须绿（`repo:check` + `npm test` + `build:check`）。
 
 ## 8. 文档规范
 

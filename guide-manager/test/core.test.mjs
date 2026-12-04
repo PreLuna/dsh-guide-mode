@@ -176,6 +176,7 @@ test('frontmatter and version parsing stay tolerant of real SKILL.md files', () 
     'argument-hint': 'where are you?',
   })
   assert.equal(skillVersion(text), 'v2.1')
+  assert.equal(skillVersion('> 版本：v5.5 · 2026-11-30 · preset 1.4.8'), 'v5.5')
   assert.deepEqual(parseSkillFrontmatter('no frontmatter'), {})
 })
 
