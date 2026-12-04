@@ -23,13 +23,13 @@
 
 2026-12-03：面板创建、O6（隐藏指导行 + 拒绝控制工具）、第 5 个并发拒绝、goal 续轮、冷恢复结算、manager 页后端均已在隔离真实宿主实测通过；用户已在 live GUI 确认面板建会话可用。同日完成 6.6：desktop profile 由 `link:` 改为 `dist/1.1.0-4b325cee0660` 的 tgz 冷安装，兼容门零告警，其余依赖与全局技能不变。
 
-2026-12-04：版本提升并重新打包——preset `1.4.8`、shield/admission/panel/sidebar-adapter/goal-adapter `1.2.2`、manager `1.4.3`；manager 的 `dshGuide.components` 基线同步为同一组合。同日发布 **`guide-v1.7.0`**（GitHub Release，11 个资产，含历史包共 32 个 artifact），之后用户可在「插件 → 指导」页统一安装/升级。本机 live desktop 仍是上一版快照，未重装。
+2026-12-04：版本提升并重新打包——preset `1.4.8`、shield/admission/panel/sidebar-adapter/goal-adapter `1.2.2`、manager `1.4.3`；manager 的 `dshGuide.components` 基线同步为同一组合。同日发布 **`guide-v1.7.0`**（GitHub Release，11 个资产，含历史包共 32 个 artifact），之后用户可在「插件 → 指导」页统一安装/升级。本机 live desktop 已升级到 preset `1.4.8` / 其余 `1.2.2` / manager `1.4.3`；与发布资产字节完全一致需要 `dist/1.1.0-aea5354cb21b` 快照（见迁移证据）。
 
 | 项目 | 值 |
 |---|---|
 | 仓库记录的已发布 Release | `guide-v1.7.0`（2026-12-04 发布） |
-| manager | `1.4.3`（已发布；live desktop 仍 `1.4.2`） |
-| 发布六组件基线 | `1.2.2`（preset `1.4.8`）；live 仍为 preset `1.4.7` / 其余 `1.2.1` |
+| manager | `1.4.3`（已发布；live desktop 已升级 `1.4.3`） |
+| 发布六组件基线 | `1.2.2`（preset `1.4.8`）；live desktop 已升级到同一组合 |
 | 支持基线 | DSH `>=0.2.2-rc.5 <0.3.0`、Cordis `>=4.1.0 <5.0.0`；better-sidebar 不再是面板必需 |
 | 分发 | GitHub Releases；npm 未发布，包为 `private:true` / `UNLICENSED` |
 

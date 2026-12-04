@@ -9,9 +9,9 @@
 | 项目 | 值 |
 |---|---|
 | 已记录发布组合 | `guide-v1.7.0`（2026-12-04 发布） |
-| manager | `1.4.3`（已发布；live desktop 仍 `1.4.2`） |
-| 发布六组件基线 | `1.2.2`（preset `1.4.8`；live desktop 仍 preset `1.4.7` / 其余 `1.2.1`） |
-| desktop 本机 preset / 全局 guide | `1.4.7` / `5.5`；重装新快照后为 `1.4.8` |
+| manager | `1.4.3`（已发布；live desktop 已升级） |
+| 发布六组件基线 | `1.2.2`（preset `1.4.8`）；live desktop 已升级到同一组合 |
+| desktop 本机 preset / 全局 guide | `1.4.8` / `5.5` |
 | 核对依据 | 11-30 冷安装及实际加载回执；12-01 E1 原生记录仍为 preset 1.4.7；12-04 版本提升与重新打包 |
 | profile | `%USERPROFILE%\.dsh\profiles\desktop` |
 | 依赖形式 | 发布组合使用缓存精确 pin；本机新 preset 使用已核对本地 tgz 冷安装 |
