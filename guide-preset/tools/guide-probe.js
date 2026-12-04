@@ -85,7 +85,11 @@ async function changes(ctx, exec, cwd, args) {
   if (!match || Number(match[1]) < 2 || Number(match[1]) === 2 && Number(match[2]) < 49) throw new Error('GUIDE_PROBE_GIT: 本版仅支持已加固检查的 Git 2.49 及以上版本')
   const root = await query([...gitOptions, 'rev-parse', '--show-toplevel'])
   const canonical = value => process.platform === 'win32' ? resolve(value).toLowerCase() : resolve(value)
-  if (root.truncated || canonical(realpathSync(root.stdout.trim())) !== canonical(cwd)) throw new Error('GUIDE_PROBE_ROOT: Git 工作区根目录不匹配')
+  // Compare both sides through realpath: on Windows a CI temp directory can be
+  // reported in its 8.3 short form (RUNNER~1) while Git prints the long form.
+  let gitRoot = null
+  try { gitRoot = realpathSync(root.stdout.trim()) } catch { gitRoot = null }
+  if (root.truncated || gitRoot === null || canonical(gitRoot) !== canonical(realpathSync(cwd))) throw new Error('GUIDE_PROBE_ROOT: Git 工作区根目录不匹配')
   // status/diff may invoke clean/process filters even with --no-ext-diff and
   // --no-textconv. Enumerating configuration keys does not run those filters.
   const filters = await query([...gitOptions, 'config', '--includes', '--null', '--name-only', '--get-regexp', '^filter\\.'], [0, 1])
