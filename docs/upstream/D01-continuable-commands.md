@@ -1,6 +1,6 @@
 # D01：可续接子会话的 scoped 命令目录
 
-> 类型：Feature / design question。对应原候选 #1。状态：本地 Discussion 草案；源码核对、隔离 Host 探针和安装版 `0.2.2-rc.5` 的 stock GUI 最小复现已补；固定 commit 的 stock GUI 仍待补。
+> 类型：Feature / design question。对应原候选 #1。状态：已发布为 [#14971](https://github.com/deepseek-ai/deepseek-harness/discussions/14971)（2026-12-05），open，等待维护者回复；源码核对、隔离 Host 探针和安装版 `0.2.2-rc.5` 的 stock GUI 最小复现已补；固定 commit 的 stock GUI 仍待补。
 >
 > 阶段说明：本文件是方向确认前的 Discussion 材料，不是 PR 描述。[PR 描述框架](PR-DESCRIPTION-FRAMEWORK.md) 的 Changes / Testing / AI Usage 字段等维护者确认方向、进入实现阶段后再填；现在只借用该框架的证据口径，把“已核对 / 本次复现 / 既有记录 / 待验证假设 / 建议测试”分开。
 >

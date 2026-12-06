@@ -1,6 +1,6 @@
 # D04：工具执行前的异步策略检查
 
-> 类型：文档建议（Documentation proposal；建议采纳，不是缺陷报告）。对应原候选 #5。状态：Discussion 草案；建议在插件开发文档中补充一个最小示例，并把目标身份绑定列为后续研究项。
+> 类型：文档建议（Documentation proposal；建议采纳，不是缺陷报告）。对应原候选 #5。状态：已发布为 [#15018](https://github.com/deepseek-ai/deepseek-harness/discussions/15018)（2026-12-06，就地更新标题与正文），open，等待维护者回复；建议在插件开发文档中补充一个最小示例，并把目标身份绑定列为后续研究项。
 
 ## 内部填写区
 

@@ -1,9 +1,23 @@
 # 上游反馈草案与填写入口
 
-> 更新：2026-12-05。目标仓库：`deepseek-ai/deepseek-harness`。
-> 状态：本地草案，尚未对外提交；D01 已补安装版 `0.2.2-rc.5` 的单平台 stock GUI 最小复现；测试表中的待办不代表已通过。
+> 更新：2026-12-06。目标仓库：`deepseek-ai/deepseek-harness`。
+> 状态：**4 个 Discussion 议题和 1 个自荐帖已发布**，均在等待维护者回复，尚无采纳结论；测试表中的待办不代表已通过。以下保留草案正文、填写口径和证据边界。
 
-> **D01 提交准备**：已同步中英文的功能提案措辞，补齐公开源码链接、复现 fixture、启动器和插件入口；[中文发布稿](D01-discussion-zh.md)为可审阅正文。待提交套件及操作说明位于本地 `evidence/d01-submission-20261205/`。解压附件后的隔离 Host/Gateway 检查 6 项通过；历史 GUI 证据仍限定为安装版 `0.2.2-rc.5`，本轮没有重跑 GUI，也没有实现新增命令路径。
+## 0. 发布状态（2026-12-06）
+
+| 草案 | 帖子 | 分类 | 发布 | 现状 |
+|---|---|---|---|---|
+| D01 命令目录 | [#14971](https://github.com/deepseek-ai/deepseek-harness/discussions/14971) | Ideas | 2026-12-05 | open；已补作者背景回复；无维护者回复 |
+| D02 陪伴会话 | [#14990](https://github.com/deepseek-ai/deepseek-harness/discussions/14990) | Ideas | 2026-12-05 | open；已补作者背景回复；无维护者回复 |
+| D03 准入扩展点 | [#15013](https://github.com/deepseek-ai/deepseek-harness/discussions/15013) | Ideas | 2026-12-06 | open；已补作者背景回复；无维护者回复 |
+| D04 异步策略与 guard | [#15018](https://github.com/deepseek-ai/deepseek-harness/discussions/15018) | Ideas | 2026-12-06 | open；就地更新过标题与正文；已补背景回复；无维护者回复 |
+| 插件自荐帖 | [#15026](https://github.com/deepseek-ai/deepseek-harness/discussions/15026) | Show Your Plugins! | 2026-12-06 | open；0 回复 |
+
+- 主帖之外只在原帖追加作者背景回复，没有发第二批同题帖；维护者回复前不改写已发布正文。
+- 未获回复不等于认可；补充证据时仍按本文第 4 节的证据口径区分已核对、已复现和待验证。
+- 各草案的本地提交套件与探针结果在 `evidence/d0*-submission-*`、`evidence/d0*-probe-*`（本地，不入 git）。
+
+> **D01 发布记录**：已于 2026-12-05 发布为 [#14971](https://github.com/deepseek-ai/deepseek-harness/discussions/14971)。此前准备的[中文发布稿](D01-discussion-zh.md)、提交套件和操作说明（本地 `evidence/d01-submission-20261205/`）保留为发布底稿；历史 GUI 证据仍限定为安装版 `0.2.2-rc.5`，没有重跑 GUI，也没有实现新增命令路径。
 
 ## 1. 数量与拆分方式
 
@@ -16,13 +30,13 @@
 | [D03：子代理创建准入扩展点](D03-activation-policy.md) | #3 | Enhancement；统一启动入口的策略检查及并发预留 | 确认仍需要控制子代理创建后 |
 | [D04：工具执行前的异步策略检查](D04-async-tool-policy.md) | #5 | 增强建议；建议把现有异步组合文档化；身份绑定待证，工具投影作为待评估的其他方向 | 有独立复现和明确语义后 |
 
-这四个议题按独立问题拆开。D02 的两个方案先放在同一帖比较，不同时要求上游实现两个竞争方案。D02 如果采用普通侧会话，可能减少本插件对 D01、internal 和部分准入能力的需求；是否仍需要 D03、D04，要根据新架构重新判断。
+这四个议题按独立问题拆开。发布状态见第 0 节；上表的“建议时机”保留最初的拆分理由。D02 的两个方案先放在同一帖比较，不同时要求上游实现两个竞争方案。D02 如果采用普通侧会话，可能减少本插件对 D01、internal 和部分准入能力的需求；是否仍需要 D03、D04，要根据新架构重新判断。
 
 目前统一以功能提案或增强请求表述。现有行为可能是设计选择，尚未证明违反上游承诺；若后续证明某项属于回归，再单独给出版本对照并调整分类。旧清单里的 P0–P3 是本插件的内部优先级，不作为上游严重度。
 
 ## 2. 当前通过什么渠道提交
 
-2026-12-04 首次核对、2026-12-05 复核的[官方贡献指南](https://github.com/deepseek-ai/deepseek-harness/blob/master/CONTRIBUTING.zh.md)写明暂不接受外部 PR，反馈渠道为 GitHub Discussions。四份功能草案建议使用 [Ideas](https://github.com/deepseek-ai/deepseek-harness/discussions/categories/ideas) 分类，发帖前以当时页面的分类和要求为准。
+2026-12-04 首次核对、2026-12-05 复核的[官方贡献指南](https://github.com/deepseek-ai/deepseek-harness/blob/master/CONTRIBUTING.zh.md)写明暂不接受外部 PR，反馈渠道为 GitHub Discussions。四份功能草案已于 2026-12-05/06 发在 [Ideas](https://github.com/deepseek-ai/deepseek-harness/discussions/categories/ideas) 分类，自荐帖发在 Show Your Plugins! 分类；发帖前仍应以当时页面的分类和要求为准。
 
 GitHub 上的提交主体是**一篇 Discussion 主帖：标题 + Markdown 正文**，仓库没有 Discussion 模板。操作入口：`https://github.com/deepseek-ai/deepseek-harness/discussions/new?category=ideas`。标题在网页标题框单独填写；正文只粘贴各草案“对外正文草案”中从 Summary（含源码基线，如有）开始的部分，删掉 `### Title`、内部填写区、本地相对链接和内部占位。本目录的 `.md` 是准备稿，不是直接上传的附件。
 
@@ -35,7 +49,7 @@ GitHub 上的提交主体是**一篇 Discussion 主帖：标题 + Markdown 正�
 5. 方向明确后，可在公开 fork 上提供单一目的的最小实现分支，固定上游基点和分支 commit，并在原 Discussion 更新链接、测试结果和验证缺口。
 6. 如维护者愿意接收代码，确认采用方式：参考分支、由维护者重实现或其他方式。正式 PR 还需确认当时的外部投稿政策和 Issue 关联要求。
 
-不把四份草案一次性全发出去，也不把五个候选合成一个大改动。一个被认可的行为变化可以连同类型、实现、对应 UI、测试和文档一起交付；独立 API、竞争方案和无关清理应分开。跨层改动是否分多个实现 PR，由依赖关系和维护者意见决定。
+四份草案按独立议题分别发布（D01、D02 于 2026-12-05 先后发布，D03、D04 于 2026-12-06 依次发布），没有合成一个大改动。截至 2026-12-06，上面的步骤 1–3 已完成；步骤 4 起取决于维护者回复。一个被认可的行为变化可以连同类型、实现、对应 UI、测试和文档一起交付；独立 API、竞争方案和无关清理应分开。跨层改动是否分多个实现 PR，由依赖关系和维护者意见决定。
 
 ## 3. 社区实例与官方要求
 
@@ -69,7 +83,7 @@ D01 另有一份供检查措辞的 [中文审阅稿](D01-discussion-zh.md)；如
 
 对功能增加，先证明“现状不支持目标行为”，再证明“实现后支持，已有行为没有意外改变”；不需要把设计选择包装成 bug。有关并发、恢复或资源释放的提案，要验证外部可观察结果，并保留普通子代理、默认参数等对照。
 
-正式提交前还要重读当时的上游规范。当前快照可参考：`841f76d3c51966375ebed9b25512ebce4ac02079`（`0.2.3-alpha.3`）。本轮已补 D01 的安装版 `0.2.2-rc.5` 单平台 GUI 最小复现；其余草案仍未运行新的上游行为测试，固定 commit 的 GUI 也未复跑。
+后续在 Discussion 补充或准备 PR 前，还要重读当时的上游规范。当前快照可参考：`841f76d3c51966375ebed9b25512ebce4ac02079`（`0.2.3-alpha.3`）。本轮已补 D01 的安装版 `0.2.2-rc.5` 单平台 GUI 最小复现；其余草案仍未运行新的上游行为测试，固定 commit 的 GUI 也未复跑。
 
 2026-12-06 补充（D03）：已核对 `guide-admission` 的配额统计实际是 **per subagent tree**，不是 per profile；0.2.1 私有 manager 版本曾是 profile-global，0.2.2 公共 API 迁移（`ba72997`）时收窄为 per-tree，标签和提示词没有同步。补了本地 mock 探针 `evidence/d03-scope-probe-20261206/`（5 并发 5 接受、串行 4 接受、双 root 独立计数、`inflight` 跨树污染、失败启动后计数回 0）。公开参照版本：旧版 [guide-v1.6.1](https://github.com/PreLuna/dsh-guide-mode/releases/tag/guide-v1.6.1)（44 checks，profile-global）、当前版 [guide-v1.7.0](https://github.com/PreLuna/dsh-guide-mode/releases/tag/guide-v1.7.0)（43 checks，per-tree）。2026-12-06 又在隔离安装版 `0.2.2-rc.5` Host 上复跑当前版本：面板第 5 个被拒后，raw 第 5 个也被 `startActivationWithAdmission` 拒绝（`enforcement=public-start-activation`）；旧 `write: silently-ignored` 可能是函数同一性探针的假阴性，advisory 旧结论已更正。Host 证据仍不是固定 commit `0.2.3-alpha.3` 的结果。
 

@@ -1,6 +1,6 @@
 # D03：子代理创建准入扩展点
 
-> 类型：Enhancement。对应原候选 #3。状态：后置 Discussion 草案。2026-12-06 已核对：当前实现的统计范围是 per-tree；0.2.1 私有 manager 版本曾是 profile-global，0.2.2 公共 API 迁移时发生语义漂移。已补本地准入探针（并发/双树/失败释放，非上游 Host），并核对两个公开 Release（`guide-v1.6.1` 旧版 / `guide-v1.7.0` 当前版；两者单元测试可复跑为 44 / 43 checks）；2026-12-06 又在隔离的安装版 0.2.2-rc.5 Host 上复跑当前版本，raw 第 5 个被 `startActivationWithAdmission` 拒绝（`enforcement=public-start-activation`）。固定 commit `0.2.3-alpha.3` 的 Host 数字仍未执行，不能当作上游结果。
+> 类型：Enhancement。对应原候选 #3。状态：已发布为 [#15013](https://github.com/deepseek-ai/deepseek-harness/discussions/15013)（2026-12-06），open，等待维护者回复。2026-12-06 已核对：当前实现的统计范围是 per-tree；0.2.1 私有 manager 版本曾是 profile-global，0.2.2 公共 API 迁移时发生语义漂移。已补本地准入探针（并发/双树/失败释放，非上游 Host），并核对两个公开 Release（`guide-v1.6.1` 旧版 / `guide-v1.7.0` 当前版；两者单元测试可复跑为 44 / 43 checks）；2026-12-06 又在隔离的安装版 0.2.2-rc.5 Host 上复跑当前版本，raw 第 5 个被 `startActivationWithAdmission` 拒绝（`enforcement=public-start-activation`）。固定 commit `0.2.3-alpha.3` 的 Host 数字仍未执行，不能当作上游结果。
 
 ## 内部填写区
 

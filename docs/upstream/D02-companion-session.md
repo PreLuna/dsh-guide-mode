@@ -1,6 +1,6 @@
 # D02：陪伴会话的推荐架构
 
-> 类型：Feature / architecture。合并讨论原候选 #4 与 #2。状态：首轮架构 Discussion 草案；side fork 的 catalog、等待、通知、关闭/恢复已做固定 commit 源码核对。安装版 `0.2.2-rc.5` 无 `origin:'side'`，本轮用 ordinary fork 代理跑隔离 Host 探针；`0.2.3-alpha.3` 尚未构建/测试，side origin 运行时仍待该版本或更新构建。
+> 类型：Feature / architecture。合并讨论原候选 #4 与 #2。状态：已发布为 [#14990](https://github.com/deepseek-ai/deepseek-harness/discussions/14990)（2026-12-05），open，等待维护者回复；side fork 的 catalog、等待、通知、关闭/恢复已做固定 commit 源码核对。安装版 `0.2.2-rc.5` 无 `origin:'side'`，本轮用 ordinary fork 代理跑隔离 Host 探针；`0.2.3-alpha.3` 尚未构建/测试，side origin 运行时仍待该版本或更新构建。
 
 ## 内部填写区
 
