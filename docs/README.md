@@ -43,7 +43,9 @@
 | [架构](ARCHITECTURE.md) | 开发者 | 包结构、Host 服务、事务与安全边界 |
 | [迁移设计：0.2.2-rc.5](MIGRATION-0.2.2-rc.5.md) | 维护者 | 路线 B 目标架构、断点事实、公共扩展点对照与验收标准 |
 | [迁移执行清单：0.2.2-rc.5](MIGRATION-CHECKLIST-0.2.2-rc.5.md) | 维护者 | 分阶段任务、涉及文件、验证判据与回滚 |
-| [上游 issue 草案：subagent internal](UPSTREAM-ISSUE-subagent-internal-2026-12-03.md) | 维护者 | 请宿主给本地子代理加 `internal` 标记：不进任务列表、不参与 `waitForTreeWork`、结算默认不通知 |
+| [上游反馈草案与填写入口](upstream/README.md) | 维护者 | 1 个上游、5 个候选、4 个 Discussion 议题；拆分方式、社区参考、填写顺序和未来 PR 框架 |
+| [上游功能候选分析](UPSTREAM-PRS.md) | 维护者 | 命令目录、陪伴会话、创建准入、工具策略的原始技术依据与关系 |
+| [历史 issue 草案：subagent internal](UPSTREAM-ISSUE-subagent-internal-2026-12-03.md) | 维护者 | 原始证据留存；当前与 fork 方案合并到 D02 讨论，旧投稿步骤不再沿用 |
 | [约束对照](CONSTRAINTS.md) | 维护者 | 指导模式 vs 教练模式：约束分层、六个执行缺口、优先级 |
 | [预设工具取舍](PRESET-TOOL-TRADEOFFS.md) | 维护者 | 缺失工具的逐项收益/代价/结论/重评条件，改工具面前先看 |
 | [开发](DEVELOPMENT.md) | 开发者 | 本地环境、测试、构建、发布流程 |

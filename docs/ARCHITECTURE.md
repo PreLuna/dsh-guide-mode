@@ -41,7 +41,7 @@ DSH Host
 
 身份可信度来自 provider 关系，不来自 label 前缀；两者不能互相替代。
 
-**【现状 0.2.2-rc.5】** 0.2.2 没有原生同步占槽点：`subagents` 经 Cordis 访问器代理暴露，给 `startActivation` 赋值会被静默忽略，所以准入降级为 `advisory-panel-assert` —— 容量/计数仍精确（`listDescendants` + 活 Agent），由面板创建前的 `assertAvailable` 拒绝第 5 个；`enforcement` 字段如实标注。goal 门面覆盖 `waitForTreeWork`，只有指导在跑时跳过 join。设计文档 §4.3 写的是"补丁到 `startActivation`"，实测后改为上述形态。
+**【现状 0.2.2-rc.5，2026-12-06 更正】** 0.2.2 的 `subagents` 经 Cordis 访问器代理暴露；早期用函数同一性探针判断 `startActivation` 赋值，得到 `write: silently-ignored`，因此一度把准入标为 `advisory-panel-assert`。但隔离安装版 Host 的 raw 复跑显示：绕过面板直接调用 `startActivation` 的第 5 个指导被 `startActivationWithAdmission` 拒绝，`enforcement=public-start-activation`，说明至少在该 Host 上包装是硬校验；同一性探针可能被代理的读时包装误导。容量/计数仍来自 `listDescendants` + 活 Agent；`enforcement` 字段如实标注。goal 门面覆盖 `waitForTreeWork`，只有指导在跑时跳过 join。设计文档 §4.3 写的是"补丁到 `startActivation`"，与此复跑一致。
 
 ## 4. 模型投影与结算
 

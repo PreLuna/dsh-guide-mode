@@ -23,10 +23,12 @@ used   + 1 <= max(0, capacity - reserve)   # capacity 读不到时只按 maxGuid
 
 | enforcement | 含义 |
 |---|---|
-| `public-start-activation` | 服务是普通对象，准入在自己持有的 `startActivation` 包装里硬校验；任何走该服务的创建都会被拒 |
-| `advisory-panel-assert` | 0.2.2 的 `subagents` 经 Cordis 访问器代理暴露，赋值被静默忽略（实测 `write: silently-ignored`）。此时计数与 `assertAvailable` 仍精确，**面板在 `startActivation` 之前调用 `assertAvailable` 拒绝第 5 个指导**；绕过面板直接调用 `subagents.startActivation` 的第三方不受此门禁约束 |
+| `public-start-activation` | 准入自己持有的 `startActivation` 包装生效；任何走该服务的创建都会被拒。2026-12-06 隔离 Host 的 raw 第 5 个已验证 |
+| `advisory-panel-assert` | 旧探针认为 0.2.2 的 `subagents` 经 Cordis 访问器代理暴露、赋值被静默忽略（`write: silently-ignored`）。此时计数与 `assertAvailable` 仍精确，**面板在 `startActivation` 之前调用 `assertAvailable` 拒绝第 5 个指导**；绕过面板直接调用 `subagents.startActivation` 的第三方不受此门禁约束 |
 
 `enforcement` 会原样出现在 state 里，面板和日志据此区分“硬校验”与“面板门禁”，不把 advisory 说成硬限制。
+
+> **2026-12-06 更正**：在隔离的安装版 `0.2.2-rc.5` Host 上，绕过面板直接调用 `ctx.subagents.startActivation` 的第 5 个指导被 `startActivationWithAdmission` 拒绝，`enforcement=public-start-activation`，说明至少在该 Host 上包装是硬校验。`write: silently-ignored` 的函数同一性探针可能被访问器代理的读时包装误导，不能单独作为 advisory 证据；advisory 只作为可能的降级形态保留。
 
 ## 状态
 

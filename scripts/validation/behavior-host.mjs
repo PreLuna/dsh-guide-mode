@@ -159,6 +159,8 @@ if (baseUrl) {
       await step(`extra-guide-${index + 1}`, async () => (await post('/guide/api/start', { sessionId, question: `PROBE_HOLD extra ${index + 1}` })).body)
     }
     await step('fifth-guide-refused', async () => (await post('/guide/api/start', { sessionId, question: 'PROBE_HOLD fifth' })).body)
+    // Bypass the panel: a raw fifth start distinguishes a real startActivation wrapper from panel-only enforcement.
+    await step('raw-fifth-after-cap', async () => (await post('/probe-behavior/start-raw', { sessionId })).body)
 
     // Goal continuation must not wait for a running guidance child.
     await step('goal-start', async () => (await post('/probe-behavior/goal-start', {})).body)

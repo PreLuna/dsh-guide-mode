@@ -6,7 +6,7 @@
  * external model request, no desktop-profile access.
  */
 export const name = 'guide-behavior-fixture'
-export const inject = ['llm', 'agents', 'agentPresets', 'webServer', 'connection', 'tools', 'subagents', 'sessions', 'goals', 'commands']
+export const inject = ['llm', 'agents', 'agentPresets', 'webServer', 'connection', 'tools', 'subagents', 'sessions', 'goals', 'commands', 'typertGateway']
 
 const state = { parentId: null, error: null, rounds: new Map(), settlements: [], ordinaryId: null }
 
@@ -138,6 +138,47 @@ export function apply(ctx) {
             state.ordinaryId = started.childId
             await Promise.race([started.result, new Promise(resolve => setTimeout(resolve, 15000))])
             json(res, { ok: true, childId: started.childId })
+            return
+          }
+          // Same dispatch the browser Client reaches: generated endpoint name,
+          // wire arguments, and the owner Peer of authenticated browsers.
+          // Exposes the exact agent lookup a real `remote.commands.*` call uses.
+          if (command === 'gateway') {
+            const request = await body(req)
+            try {
+              const value = await ctx.typertGateway.invoke({
+                namespace: request.namespace,
+                method: request.method,
+                args: request.args ?? {},
+                peer: ctx.connection.browserPeer,
+                signal: AbortSignal.timeout(15000),
+              })
+              json(res, { ok: true, value })
+            } catch (error) {
+              json(res, {
+                ok: false,
+                name: error?.name ?? null,
+                code: error?.code ?? null,
+                message: String(error?.message ?? error),
+                details: error?.details ?? null,
+              })
+            }
+            return
+          }
+          if (command === 'service-command-list') {
+            const request = await body(req)
+            const agent = ctx.agents.get(request.sessionId ?? state.parentId)
+            if (agent === undefined) { json(res, { ok: false, error: 'no-live-agent' }, 400); return }
+            json(res, { ok: true, value: ctx.commands.list(agent) })
+            return
+          }
+          if (command === 'subagent-modes') {
+            const parent = ctx.agents.get(state.parentId)
+            const rows = []
+            for (const entry of await ctx.subagents.listDescendants(parent.id, AbortSignal.timeout(5000))) {
+              rows.push({ id: entry.id, kind: entry.kind, ...(entry.kind === 'child' ? { mode: entry.mode, label: entry.label } : { reason: entry.reason }) })
+            }
+            json(res, { ok: true, rows })
             return
           }
           if (command === 'tools') {

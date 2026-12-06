@@ -1,5 +1,7 @@
 # 上游 issue 草案：本地子代理的 `internal` 标记
 
+> **2026-12-04 历史标注**：本文保留原始论据，不再作为可直接提交的当前正文。后文“New issue / gh issue create”、自动 Feature 类型、预定 catalog v4 等属于旧计划，不能直接沿用。当前上游暂不接受外部 PR，改按 [D02：陪伴会话架构草案](upstream/D02-companion-session.md)在同一 Discussion 中比较 fork 与 internal；证据、兼容性和测试仍需逐项补齐。本文提及的 2026-12-02 fork 草案仅为历史引用，当前替代材料见 D02。
+
 > 目标仓库：`deepseek-ai/deepseek-harness`　类型：Feature（模板自动带 `type: Feature`）
 > 草案日期：2026-12-03　依据：本机安装的 **DSH 0.2.2-rc.5**（`resources/app.asar/dsh` 内的 `@deepseek-ai/dsh-subagent` 源码）
 > 关联草案：`上游issue草案-session-fork-agentPreset-2026-12-02.md`（二者解决同一类需求，见文末取舍）
