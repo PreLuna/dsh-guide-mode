@@ -120,10 +120,16 @@ export function prepareRemoteRelease({ repositoryRoot, commit, sourceRoot, devel
   const config = validateSourceConfig({ schema: 1, provider: 'github', ...repository, channel: 'stable', tokenEnv: 'DSH_GUIDE_GITHUB_TOKEN',
     ...(manager.manifest.dshGuide.source?.access === 'public' ? { access: 'public' } : {}) })
   emit(join(output, 'source-config.example.json'), config)
+  const tutorial = existsSync(join(sourceRoot, '教程', 'README.md'))
+  const reading = tutorial && sourceCommit
+    ? [`[图文教程与练习](https://github.com/${repository.owner}/${repository.repo}/tree/${sourceCommit}/教程) · [安装指南](https://github.com/${repository.owner}/${repository.repo}/blob/${sourceCommit}/docs/GETTING-STARTED.md)`,
+       '离线阅读请解压本版本的 Source code (zip)，打开 教程/阅读版.html，保留原目录结构。', '']
+    : []
   const notes = [`# ${tag}`, '', `Source: ${sourceCommit ?? 'DEVELOPMENT SNAPSHOT — NOT PUBLISHABLE'}`, '',
+    ...reading,
     ...packed.map((entry) => `- ${entry.package}: ${entry.version}`), '',
     'Compatibility combinations are maintainer-declared; complete host/UI acceptance is recorded separately.',
-    'Install the manager tarball through official Plugins, then configure the release source. Remote UI integration is delivered in Phase 5D-2/3.', ''].join('\n')
+    'Install the manager tarball through official Plugins, restart DSH, then install the components from the Guide tab.', ''].join('\n')
   writeFileSync(join(output, 'release-notes.md'), notes)
   const names = [...packed.map((entry) => packageAsset(entry.key, entry.version)), ...AUXILIARY_ASSETS.filter((name) => name !== 'SHA256SUMS.txt')].sort()
   writeFileSync(join(output, 'SHA256SUMS.txt'), names.map((name) => `${digest(readFileSync(join(output, name)))}  ${name}`).join('\n') + '\n')

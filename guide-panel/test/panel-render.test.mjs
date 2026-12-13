@@ -58,6 +58,8 @@ let descriptor = null
 let body = null
 let taskSection = null
 let listSnapshot = { byId: {}, projectionsBySession: {} }
+/** Dictionaries the client registers, so tests can read real copy. */
+const messages = {}
 const services = {
   sessions: {
     list: {
@@ -84,7 +86,12 @@ const services = {
   uiWorkspace: { openSession() {}, selection: { getSnapshot: () => ({}) }, archiveSession: async () => {}, unarchiveSession: async () => {} },
 }
 const ctx = {
-  locale: { register: () => () => {}, bind: () => (key) => key },
+  // Capture the dictionaries; `bind` still returns keys so every existing
+  // assertion stays locale-independent.
+  locale: {
+    register: (_ns, lang, dictionary) => { messages[lang] = dictionary; return () => {} },
+    bind: () => (key) => key,
+  },
   effect: (fn) => fn(),
   inject: (_deps, callback) => callback(ctx),
   sidebarRightTabs: services.sidebarRightTabs,
@@ -113,10 +120,52 @@ const textOf = (node) => {
   return textOf(node.children)
 }
 
+/** First node (fake createElement tree) matching a predicate. */
+const findNode = (node, predicate) => {
+  if (node === null || node === undefined || node === false) return undefined
+  if (Array.isArray(node)) {
+    for (const entry of node) {
+      const found = findNode(entry, predicate)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  if (typeof node !== 'object') return undefined
+  if (typeof node.type === 'function') return findNode(node.type(node.props), predicate)
+  if (predicate(node)) return node
+  return findNode(node.children, predicate)
+}
+
+/** Every node (fake createElement tree) matching a predicate. */
+const findAll = (node, predicate) => {
+  const found = []
+  const walk = (value) => {
+    if (value === null || value === undefined || value === false) return
+    if (Array.isArray(value)) {
+      for (const entry of value) walk(entry)
+      return
+    }
+    if (typeof value !== 'object') return
+    if (typeof value.type === 'function') {
+      walk(value.type(value.props))
+      return
+    }
+    if (predicate(value)) found.push(value)
+    walk(value.children)
+  }
+  walk(node)
+  return found
+}
+
 // Empty state: no records, no catalog.
 const emptyTree = render()
 assert.match(textOf(emptyTree), /title/)
 assert.match(textOf(emptyTree), /threads/)
+assert.match(textOf(emptyTree), /startHint/, 'the start field must point at the guide chat input')
+const scrollRoot = findNode(emptyTree, node => node.props?.style?.overflowY === 'auto')
+assert.ok(scrollRoot, 'the panel needs one vertical scroll container for long content')
+assert.equal(scrollRoot.props.style.height, '100%')
+assert.equal(scrollRoot.props.style.minHeight, 0)
 
 // Populated state: one local record plus the catalog row for the same child.
 storage.set('dsh-guide-panel.threads.v1', JSON.stringify({
@@ -138,6 +187,7 @@ const populatedTree = render()
 const text = textOf(populatedTree)
 assert.match(text, /我现在该先做什么？/)
 assert.match(text, /copyId/)
+assert.match(text, /composerHint/, 'the panel must point command usage at the guide chat input')
 assert.equal(text.includes('archivedTag'), false)
 
 // An archived thread stays visible with its own tag and wake actions.
@@ -204,6 +254,29 @@ assert.match(sectionText, /taskGroupRoot/)
 assert.match(sectionText, /child/)
 assert.match(sectionText, /root/)
 
+// An active guideSidebarAdapter owns the task-page contributions. The legacy
+// better-sidebar face may attach first (injection order), but it must hand
+// over when the adapter becomes active: exactly one face stays attached.
+const adapterCalls = { filter: 0, section: 0 }
+let adapterSection = null
+const adapter = {
+  getState: () => ({ mode: 'active' }),
+  subscribe: () => () => {},
+  registerTaskFilter: () => { adapterCalls.filter += 1; return () => {} },
+  registerTaskSection: (value) => { adapterCalls.section += 1; adapterSection = value; return () => {} },
+}
+const adapterServices = { ...services, guideSidebarAdapter: adapter }
+const adapterCtx = {
+  ...ctx,
+  get: (name) => adapterServices[name],
+  inject: (_deps, callback) => callback(adapterCtx),
+}
+plugin.apply(adapterCtx)
+assert.equal(adapterCalls.filter, 1, 'the active adapter must own the filter')
+assert.equal(adapterCalls.section, 1, 'the active adapter must own the section')
+assert.ok(adapterSection, 'the adapter section must reach the task page')
+assert.equal(adapterSection.id, 'guide:threads')
+
 // The shield status is a pure translation; `active` stays silent.
 const t = (key) => key
 assert.equal(plugin.__internals.shieldNoteFor({ mode: 'partial' }, t), 'shieldPartial')
@@ -218,6 +291,297 @@ assert.equal(plugin.__internals.modelNoteFor({ mode: 'off' }, t), 'modelOff')
 assert.equal(plugin.__internals.modelNoteFor({ mode: 'active' }, t), '')
 assert.equal(plugin.__internals.modelNoteFor(undefined, t), '')
 
+// ── W1: first-run wizard ─────────────────────────────────────────────────
+// `initialProject` seeds the project state because the fake React never runs
+// effects; production fetches `/guide/api/project` on mount instead.
+const wizardTree = render({ initialProject: { exists: false, statePath: '.guide/PROJECT.md' } })
+const wizardText = textOf(wizardTree)
+assert.match(wizardText, /wizardTitle/)
+assert.match(wizardText, /wizardCreate/)
+assert.match(wizardText, /wizardDiscuss/)
+assert.ok(findNode(wizardTree, node => node.props?.['data-guide-wizard'] === true),
+  'the first-run card must carry data-guide-wizard')
+assert.ok(findNode(wizardTree, node => node.props?.['data-guide-wizard-goal'] === true),
+  'the wizard needs a goal field')
+assert.equal(findNode(wizardTree, node => node.props?.['data-guide-auth'] === true), undefined,
+  'the wizard replaces the authorization card while the brief is missing')
+
+// ── W1: authorization card ───────────────────────────────────────────────
+const authorizationProject = {
+  exists: true,
+  statePath: '.guide/PROJECT.md',
+  name: '演示项目',
+  goal: '验证面板授权入口',
+  currentFocus: 'W2',
+  current: { id: 'W2', title: '授权入口', status: 'blocked' },
+  workItems: [
+    { id: 'W1', title: '讨论入口', status: 'todo', verification: 'none', goalRelevance: 'current', preconditionsMet: true, executeAllowed: true, executeReason: null, completionCriteria: '按钮发送现有命令' },
+    { id: 'W2', title: '授权入口', status: 'blocked', verification: 'none', goalRelevance: 'current', preconditionsMet: true, executeAllowed: false, executeReason: 'blocked', completionCriteria: '失败时显示原因' },
+  ],
+}
+const authTree = render({ initialProject: authorizationProject })
+const authText = textOf(authTree)
+assert.match(authText, /authTitle/)
+assert.match(authText, /W1/)
+assert.match(authText, /W2/)
+assert.match(authText, /authReasonBlocked/, 'a disabled execute button must show its short reason')
+assert.ok(findNode(authTree, node => node.props?.['data-guide-auth'] === true),
+  'the authorization card must carry data-guide-auth')
+assert.ok(findNode(authTree, node => node.props?.['data-guide-item-select'] === true),
+  'the authorization card must expose the work-item selector')
+assert.ok(findNode(authTree, node => node.props?.['data-guide-item-new'] === true),
+  'the authorization card must expose the new-item editor entry')
+assert.ok(findNode(authTree, node => node.props?.['data-guide-item-edit'] === true),
+  'the authorization card must expose the edit-item entry')
+const optionNodes = findAll(authTree, node => node.type === 'option')
+assert.deepEqual(optionNodes.map(option => textOf(option)), [
+  'W1 · authStatusTodo · 讨论入口',
+  'W2 · authStatusBlocked · 授权入口',
+], 'each option must show the status right after the id; the title follows it')
+const { workItemOptionLabel } = plugin.__internals
+const originalCriteria = [{ id: 'C7', text: '运行 a.test.mjs', method: 'test', required: true,
+  check: { kind: 'node-test', path: 'a.test.mjs' } }]
+assert.equal(plugin.__internals.acceptanceLinesFor({ acceptanceCriteria: originalCriteria }), 'node-test a.test.mjs')
+assert.deepEqual(plugin.__internals.criteriaFromLines('node-test a.test.mjs', originalCriteria), originalCriteria,
+  'an unchanged test criterion keeps its id, text and check')
+const unchangedEditor = {
+  mode: 'edit', id: 'W1', title: '标题', why: '理由', completion: '', acceptance: 'node-test a.test.mjs',
+  acceptanceOriginalText: 'node-test a.test.mjs', originalAcceptance: originalCriteria,
+}
+assert.deepEqual(plugin.__internals.editorPayload(unchangedEditor, t).item.acceptanceCriteria, originalCriteria,
+  'a title-only edit must not rewrite the acceptance standard')
+assert.equal('completionCriteria' in plugin.__internals.editorPayload(unchangedEditor, t).item, false,
+  'a blank completion field must be omitted so revise_work_item does not reject a title-only edit')
+assert.equal(workItemOptionLabel({ id: 'W3', title: '标题', status: 'verified' }, t), 'W3 · authStatusVerified · 标题')
+assert.equal(workItemOptionLabel({ id: 'W4', title: '回退标题', status: 'mystery' }, t), 'W4 · mystery · 回退标题',
+  'an unrecognized status is shown verbatim instead of being hidden')
+assert.equal(workItemOptionLabel({ id: 'W5', status: 'todo' }, t), 'W5 · authStatusTodo · W5',
+  'a missing title falls back to the id')
+const summaryHint = findNode(authTree, node => node.props?.['data-guide-auth-hint'] === true)
+assert.ok(summaryHint, 'the card must say that the panel is only a summary')
+assert.equal(textOf(summaryHint), 'authSummaryHint',
+  'the hint must explain that the command re-reads and validates the brief')
+const actionButtons = findAll(authTree, node => typeof node.props?.['data-guide-action'] === 'string')
+assert.deepEqual(actionButtons.map(button => button.props['data-guide-action']), ['discuss', 'plan', 'execute', 'pause'])
+assert.equal(actionButtons.find(button => button.props['data-guide-action'] === 'discuss').props.disabled, false,
+  'discuss never needs an item')
+assert.equal(actionButtons.find(button => button.props['data-guide-action'] === 'execute').props.disabled, true,
+  'execute is disabled for the blocked default selection')
+assert.equal(actionButtons.find(button => button.props['data-guide-action'] === 'plan').props.disabled, false,
+  'plan stays available for a blocked item')
+assert.equal(findNode(authTree, node => node.props?.['data-guide-wizard'] === true), undefined)
+
+// W1 delegate (UI for W6): three buttons next to the authorization actions,
+// each previewing the exact standing-delegation command it starts a NEW guide
+// thread with. The default selection is W2, so the lines carry W2.
+const delegateButtons = findAll(authTree, node => typeof node.props?.['data-guide-delegate'] === 'string')
+assert.deepEqual(delegateButtons.map(button => button.props['data-guide-delegate']), ['plan', 'verify', 'execute'],
+  'the authorization card must offer plan/verify/execute delegation buttons')
+assert.deepEqual(delegateButtons.map(button => textOf(button)),
+  ['authDelegatePlan', 'authDelegateVerify', 'authDelegateExecute'])
+assert.deepEqual(delegateButtons.map(button => button.props.title), [
+  '/guide-mode delegate plan W2',
+  '/guide-mode delegate verify W2',
+  '/guide-mode delegate execute W2',
+], 'a delegate button tooltip must be the exact command it sends')
+assert.equal(delegateButtons.every(button => button.props.disabled === false), true,
+  'a blocked item is still offered: the host command, not the panel, validates delegation')
+const delegateHint = findNode(authTree, node => node.props?.['data-guide-delegate-hint'] === true)
+assert.ok(delegateHint, 'the delegate row must explain write-back and revocation rules')
+assert.equal(textOf(delegateHint), 'authDelegateHint')
+
+// A verified item cannot mint a new standing delegation; all three buttons
+// are disabled and the card carries the verified reason instead of focusing a
+// stale sleeping thread.
+const verifiedProject = {
+  ...authorizationProject,
+  current: { id: 'W5', title: '已验收项', status: 'verified' },
+  workItems: [
+    { id: 'W5', title: '已验收项', status: 'verified', verification: 'passed', goalRelevance: 'current', preconditionsMet: true, executeAllowed: true, executeReason: null, completionCriteria: '不能再委托' },
+  ],
+}
+const verifiedTree = render({ initialProject: verifiedProject })
+const verifiedDelegates = findAll(verifiedTree, node => typeof node.props?.['data-guide-delegate'] === 'string')
+assert.equal(verifiedDelegates.length, 3)
+assert.equal(verifiedDelegates.every(button => button.props.disabled === true), true,
+  'verified work items must disable all delegate buttons')
+assert.equal(verifiedDelegates.every(button => button.props['data-guide-delegate-reason'] === 'verified'), true)
+assert.match(textOf(verifiedTree), /authReasonVerified/)
+
+// The fake t() returns keys, so the real dictionaries are checked separately:
+// the execute label itself must warn that it may write code, and the hint must
+// carry the specified write-back/revocation copy.
+assert.match(messages.zh.authDelegateExecute, /可能写代码/, 'the zh execute label must warn about code writes')
+assert.match(messages.en.authDelegateExecute, /may write code/i, 'the en execute label must warn about code writes')
+assert.equal(messages.zh.authDelegateHint, '规划/验证可自回基文档字段；执行不回基，可能改代码；归档才硬收权')
+assert.match(messages.en.authDelegateHint, /may modify code/i)
+assert.match(messages.en.authDelegateHint, /archiving/i)
+assert.ok(messages.zh.authDelegatePlan && messages.zh.authDelegateVerify)
+assert.ok(messages.en.authDelegatePlan && messages.en.authDelegateVerify && messages.en.authDelegateConfirmSend)
+
+// No work item: all three delegate buttons render but are disabled and carry
+// no command; no confirmation is open by default.
+const noItemTree = render({ initialProject: { exists: true, workItems: [] } })
+const noItemDelegateButtons = findAll(noItemTree, node => typeof node.props?.['data-guide-delegate'] === 'string')
+assert.equal(noItemDelegateButtons.length, 3)
+assert.equal(noItemDelegateButtons.every(button => button.props.disabled === true), true,
+  'delegate buttons are disabled without a selected item')
+assert.deepEqual(noItemDelegateButtons.map(button => button.props.title), [undefined, undefined, undefined],
+  'without an item there is no command to send')
+assert.equal(findNode(noItemTree, node => node.props?.['data-guide-delegate-confirm'] !== undefined), undefined,
+  'the inline delegate confirmation is closed until the execute button is clicked')
+
+// Execute delegation is gated by a small inline confirmation (the existing
+// plan/execute confirm card cannot represent a delegate). The seed is the same
+// render-test pattern as initialProject; production opens it from state.
+const delegateConfirmTree = render({
+  initialProject: authorizationProject,
+  initialDelegateConfirm: { scope: 'execute', id: 'W1' },
+})
+const delegateConfirmCard = findNode(delegateConfirmTree, node => node.props?.['data-guide-delegate-confirm'] === 'execute')
+assert.ok(delegateConfirmCard, 'the execute delegate action must render an inline confirmation')
+const delegateConfirmText = textOf(delegateConfirmCard)
+assert.match(delegateConfirmText, /authDelegateConfirmTitle/)
+assert.match(delegateConfirmText, /authDelegateExecuteWarn/, 'the confirmation must warn that execution may modify code')
+assert.match(delegateConfirmText, /\/guide-mode delegate execute W1/, 'the confirmation must show the exact command')
+assert.ok(findNode(delegateConfirmCard, node => node.props?.['data-guide-delegate-confirm-send'] === true),
+  'the confirmation needs a send action')
+assert.ok(findNode(delegateConfirmCard, node => textOf(node) === 'authCancel'),
+  'the confirmation needs a cancel action that sends nothing')
+
+// An unparsable brief shows the error note and no authorization card.
+const invalidProjectTree = render({ initialProject: { exists: true, error: 'GUIDE_STATE_INVALID' } })
+assert.match(textOf(invalidProjectTree), /projectInvalid/)
+assert.equal(findNode(invalidProjectTree, node => node.props?.['data-guide-auth'] === true), undefined)
+assert.equal(findNode(invalidProjectTree, node => node.props?.['data-guide-wizard'] === true), undefined)
+
+// W5-ASK: a pending question renders as a card with options and a free-text
+// field. Answering is a host round-trip; this seed only fixes the shape.
+const askTree = render({
+  initialQuestion: {
+    questionId: 'q-1',
+    childId: 'child-1',
+    question: '这一步先做哪个？',
+    options: [{ id: 'A', label: '先补验收标准' }, { id: 'B', label: '先改代码', description: '需要 execute' }],
+    allowCustom: true,
+    customLabel: '其他（自己写）',
+  },
+})
+assert.ok(findNode(askTree, node => node.props?.['data-guide-question'] === true),
+  'a pending question must render its own card')
+assert.match(textOf(askTree), /这一步先做哪个？/)
+assert.deepEqual(
+  findAll(askTree, node => typeof node.props?.['data-guide-ask-option'] === 'string')
+    .map(node => node.props['data-guide-ask-option']),
+  ['A', 'B'],
+)
+assert.ok(findNode(askTree, node => node.props?.placeholder === '其他（自己写）'),
+  'allowCustom must expose a free-text field')
+assert.match(textOf(askTree), /askHint/)
+
+// W5-PROPOSE: a recommendation shows the exact command it will send; the card
+// itself records nothing.
+const proposalTree = render({
+  initialProposal: {
+    id: 'p-1', action: 'execute', workItemId: 'W4', reason: '标准已写清，剩下是改代码',
+    task: '先跑检查', digest: 'sha256:proposal', at: '2026-12-09T00:00:00.000Z', childId: 'child-1',
+  },
+})
+assert.ok(findNode(proposalTree, node => node.props?.['data-guide-proposal'] === true))
+assert.match(textOf(proposalTree), /标准已写清/)
+assert.match(textOf(proposalTree), /\/guide-mode execute W4 先跑检查/)
+assert.match(textOf(proposalTree), /proposeHint/)
+
+// ── W1: pure authorization/confirmation model ────────────────────────────
+const { authorizationLine, authorizationActions, confirmPreview } = plugin.__internals
+assert.equal(authorizationLine('plan', 'W1'), '/guide-mode plan W1', 'the exact existing command line')
+assert.equal(authorizationLine('execute', 'W2'), '/guide-mode execute W2')
+assert.equal(authorizationLine('discuss'), '/guide-mode discuss')
+assert.equal(authorizationLine('pause'), '/guide-mode pause')
+assert.equal(authorizationLine('plan', ''), '', 'plan without an item has no line')
+assert.equal(authorizationLine('bogus', 'W1'), '')
+
+const planActions = authorizationActions(authorizationProject, 'W1')
+assert.deepEqual(planActions.map(action => action.action), ['discuss', 'plan', 'execute', 'pause'])
+const plan = planActions.find(action => action.action === 'plan')
+assert.equal(plan.confirm, true, 'plan requires the second confirmation card')
+assert.equal(plan.line, '/guide-mode plan W1')
+assert.equal(planActions.find(action => action.action === 'discuss').confirm, false)
+assert.equal(planActions.find(action => action.action === 'pause').confirm, false)
+assert.equal(planActions.find(action => action.action === 'execute').disabled, false)
+const blockedExecute = authorizationActions(authorizationProject, 'W2').find(action => action.action === 'execute')
+assert.equal(blockedExecute.disabled, true)
+assert.equal(blockedExecute.reasonCode, 'blocked')
+const noItem = authorizationActions(authorizationProject, null)
+assert.equal(noItem.find(action => action.action === 'execute').disabled, true)
+assert.equal(noItem.find(action => action.action === 'execute').reasonCode, 'no-item')
+assert.equal(noItem.find(action => action.action === 'plan').disabled, true)
+assert.equal(plugin.__internals.defaultProjectItemId(authorizationProject), 'W2', 'current focus is the selector default')
+assert.equal(plugin.__internals.defaultProjectItemId({ workItems: [{ id: 'W9', title: 'x' }] }), 'W9')
+assert.equal(plugin.__internals.defaultProjectItemId({ currentFocus: 'gone', workItems: [] }), null)
+
+const preview = confirmPreview(authorizationProject, 'W1', 'plan')
+assert.equal(preview.id, 'W1')
+assert.equal(preview.title, '讨论入口')
+assert.equal(preview.line, '/guide-mode plan W1', 'the confirmation card must show the exact line')
+assert.equal(preview.completionCriteria, '按钮发送现有命令')
+assert.equal(confirmPreview(authorizationProject, 'W1', 'discuss'), null)
+assert.equal(confirmPreview(authorizationProject, 'missing', 'plan'), null)
+assert.equal(plugin.__internals.projectErrorNote('GUIDE_STATE_INVALID', t), 'projectInvalid')
+assert.equal(plugin.__internals.projectErrorNote('GUIDE_STATE_TOO_LARGE', t), 'projectTooLarge')
+assert.equal(plugin.__internals.projectErrorNote('GUIDE_STATE_UNREADABLE', t), 'projectUnreadable')
+
+// ── W1: standing-delegation model (W6 command strings) ───────────────────
+// The client only builds the existing command lines; W6 owns their support.
+const { delegateCommand, delegateActions, delegatePreview, findDelegateThread } = plugin.__internals
+assert.equal(delegateCommand('plan', 'W1'), '/guide-mode delegate plan W1')
+assert.equal(delegateCommand('verify', 'W1'), '/guide-mode delegate verify W1')
+assert.equal(delegateCommand('execute', 'W1'), '/guide-mode delegate execute W1')
+assert.equal(delegateCommand('plan', '  W1  '), '/guide-mode delegate plan W1', 'the work-item id is trimmed')
+assert.equal(delegateCommand('plan', ''), '', 'delegate without an item has no line')
+assert.equal(delegateCommand('bogus', 'W1'), '')
+const delegateActionList = delegateActions(authorizationProject, 'W1')
+assert.deepEqual(delegateActionList.map(action => action.action), ['delegate-plan', 'delegate-verify', 'delegate-execute'])
+assert.deepEqual(delegateActionList.map(action => action.line), [
+  '/guide-mode delegate plan W1',
+  '/guide-mode delegate verify W1',
+  '/guide-mode delegate execute W1',
+])
+assert.equal(delegateActionList.find(action => action.scope === 'execute').confirm, true,
+  'execute opens the inline confirmation first because it may modify code')
+assert.equal(delegateActionList.find(action => action.scope === 'plan').confirm, false)
+assert.equal(delegateActionList.find(action => action.scope === 'verify').confirm, false)
+assert.equal(delegateActions(authorizationProject, null).every(action => action.disabled), true,
+  'no selected item disables every delegate button')
+assert.equal(delegateActions(authorizationProject, null).every(action => action.line === ''), true)
+
+const delegatePreviewModel = delegatePreview(authorizationProject, 'W1', 'execute')
+assert.equal(delegatePreviewModel.id, 'W1')
+assert.equal(delegatePreviewModel.title, '讨论入口')
+assert.equal(delegatePreviewModel.line, '/guide-mode delegate execute W1',
+  'the inline confirmation must show the exact command')
+assert.equal(delegatePreview(authorizationProject, 'W1', 'discuss'), null)
+assert.equal(delegatePreview(authorizationProject, 'missing', 'plan'), null)
+
+// Per-main-session uniqueness is a UI-level rule over this parent's visible
+// thread labels: same item+scope focuses the existing thread.
+const delegateThreads = [
+  { id: 'child-plan', label: '指导: /guide-mode delegate plan W1' },
+  { id: 'child-exec', label: '指导: /guide-mode delegate execute W1' },
+  { id: 'child-w10', label: '指导: /guide-mode delegate plan W10' },
+]
+assert.equal(findDelegateThread(delegateThreads, 'plan', 'W1').id, 'child-plan',
+  'a repeat click must focus the existing same-scope thread')
+assert.equal(findDelegateThread(delegateThreads, 'execute', 'W1').id, 'child-exec')
+assert.equal(findDelegateThread(delegateThreads, 'verify', 'W1'), undefined,
+  'another scope is a different delegation thread')
+assert.equal(findDelegateThread(delegateThreads, 'plan', 'W10').id, 'child-w10')
+assert.equal(findDelegateThread([{ id: 'x', label: '指导: /guide-mode delegate plan W10' }], 'plan', 'W1'), undefined,
+  'the item id must match exactly, not as a prefix')
+assert.equal(findDelegateThread([{ id: 'y', label: '指导: /guide-mode delegate plan W1 先跑检查' }], 'plan', 'W1')?.id, 'y',
+  'an exact token followed by whitespace still matches')
+assert.equal(findDelegateThread([{ id: 'z', label: '普通问题' }], 'plan', 'W1'), undefined)
+assert.equal(findDelegateThread(undefined, 'plan', 'W1'), undefined)
+assert.equal(findDelegateThread([{ id: 'n' }], 'plan', 'W1'), undefined, 'a label-less thread never matches')
+
 console.log('guide-panel client render: all checks passed')
-
-

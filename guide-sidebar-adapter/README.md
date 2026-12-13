@@ -1,36 +1,24 @@
-# guide-sidebar-adapter
+# guide-sidebar-adapter · 把指导对话放到任务页
 
-基于未经修改的官方 `dsh-better-sidebar@0.28.2`，包装其浏览器模块的 `apply()`。在独立 sessions 作用域中：
+使用兼容的 `dsh-better-sidebar` 时，可以在任务页底部单独查看指导对话。没有安装这项适配器，也可以从 DSH 右侧栏使用完整的指导面板。
 
-- 任务枚举和 catalog 过滤指导；
-- 按 ID 直接访问会话保持完整；
-- 主会话、其他插件与模型工具的 sessions 服务不变。
+## 任务页和侧栏显示不一致时
 
-指导专区位于原任务页底部，使用独立滚动区；原任务图/树组件完整复用。adapter 提供 `guideSidebarAdapter` 版本 1 注册接口，panel 在 active 模式优先使用。
+先从右侧面板打开目标对话。如果能打开，说明对话仍在。接着检查任务页的两个环节。
 
-## 构建
+1. [宿主入口](index.js)只读探测 better-sidebar。`GET /guide-sidebar/api/state` 可以查看探测结果。包不存在时返回 `better-sidebar-unavailable`。
+2. [客户端入口](client.entry.js)等待 `betterSidebar` 服务，找到 `subagent` 任务页描述后包装原组件。指导面板通过 `registerTaskFilter` 和 `registerTaskSection` 注册过滤规则和独立区域。宿主探测成功后，仍要检查客户端是否拿到了这个描述。
 
-没有上游源码副本或依赖 fork 的构建过程。`node scripts/build.mjs` 只拼装本包自己的 vanilla JavaScript；发布文件不包含研究提取件、官方包缓存或测试 fixture。
+[任务视图](core.js)从普通任务的枚举结果中隐藏指导及其后代，保留通过 `byId` 直接查询会话的能力。独立区域使用未过滤的数据。任务页上的显示规则不用来判断实际授权或子会话身份。
+
+## 修改与检查
+
+改 `client.entry.js` 或 `core.js` 后，在仓库根目录重新生成 `client.js`，将源文件和生成结果一起提交。
 
 ```powershell
 node guide-sidebar-adapter/scripts/build.mjs
-node guide-sidebar-adapter/scripts/build.mjs --check
+npm run build:check
+node --test guide-sidebar-adapter/test/filter.test.mjs guide-sidebar-adapter/test/host-state.test.mjs
 ```
 
-修改 core/entry 后先 build，再检查；CI 也执行检查。
-
-## 兼容
-
-同时核验官方 client 产物、宿主 client-modules 产物及 Cordis 版本。未知版本/产物保持原侧栏，panel 提示兼容功能不可用。
-
-装载/卸载兼容层通过宿主 `tearDownEntryFiber()` 刷新一次原侧栏客户端，再交给原 `apply()`；不停止 Host agent、不删除会话或设置。
-
-## 安装与回退
-
-由 manager 六组件流程安装。关闭 DSH 后由 manager 保存文件级恢复信息，登记 adapter 的 link/bundle；回退恢复原官方文件与配置选择，保留其他 profile 配置。替换文件核对 SHA-256，不写穿硬链接。
-
-## 边界
-
-- 不覆盖或重建官方 sidebar；
-- 快速页签切换/刷新时原宿主偶有 WebSocket/session released 提示，验收保留日志；
-- 未知官方版本不保证装饰效果。
+在 DSH 中分别打开普通任务、指导对话和指导启动的子任务。确认普通任务仍可用，指导只出现在独立区域，点击后能找回原对话。支持版本见[兼容性说明](../docs/LIMITS.md)。

@@ -55,6 +55,29 @@ export function createSettlementPredicate({ identity } = {}) {
   }
 }
 
+/** The settlement methods the shield wraps. */
+export const SHIELDED_METHODS = Object.freeze(['followup', 'steer', 'inject'])
+
+/**
+ * Which settlement methods one Agent is missing.
+ *
+ * The shield can only wrap what the runtime exposes. A Host that renamed or
+ * removed them must report `partial`/`unsupported` instead of pretending the
+ * notice path is covered.
+ *
+ * @param agent - live Agent-like object.
+ * @returns `{ missing, present }` method lists.
+ */
+export function probeAgentMethods(agent) {
+  const present = []
+  const missing = []
+  for (const method of SHIELDED_METHODS) {
+    if (typeof agent?.[method] === 'function') present.push(method)
+    else missing.push(method)
+  }
+  return { present, missing }
+}
+
 /**
  * Create one shield instance for a plugin activation.
  *

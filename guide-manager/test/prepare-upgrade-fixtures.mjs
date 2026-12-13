@@ -1,6 +1,6 @@
 /** Test-only version candidates; never edits production versions or publishes. */
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readJson } from '../install.js'
 
@@ -12,7 +12,8 @@ for (const kind of ['single', 'coupled']) {
   const source = join(output, kind)
   mkdirSync(source)
   for (const name of ['guide-manager', 'guide-preset', 'guide-shield', 'guide-admission', 'guide-panel', 'guide-sidebar-adapter', 'guide-goal-adapter']) {
-    cpSync(join(root, name), join(source, name), { recursive: true, filter: (path) => !path.split(sep).some((part) => ['node_modules', 'test', 'scripts', '.git'].includes(part)) })
+    const from = join(root, name)
+    cpSync(from, join(source, name), { recursive: true, filter: (path) => !relative(from, path).split(sep).some((part) => ['node_modules', 'test', 'scripts', '.git'].includes(part)) })
   }
   const panelPath = join(source, 'guide-panel', 'package.json')
   const panel = readJson(panelPath)

@@ -1,43 +1,17 @@
-# guide-shield
+# guide-shield · 处理指导结束后的迟到通知
 
-独立 Host 服务，保护已结算指导不把迟到通知重新注入父会话。支持 DSH `0.2.1-rc.3` / Cordis `4.0.5`。
+指导对话已经结束，主会话却突然收到一条以 `Background subagent` 开头的结算消息。此时子会话可能已离开在线列表，单查当前成员未必还能判断这条消息来自谁。
 
-## 行为
+## 怎样识别一条通知
 
-- 包装父会话的 `followup` / `steer` / `inject`；
-- 对已确认的指导保留一次性结算凭据，按精确父对象分组；
-- 投递时消费凭据；新同 ID 生命周期、父释放或服务卸载时清理；
-- 每父最多 128 条、10 分钟惰性过期，仅保存 ID/时间；
-- panel 热更新或禁用不卸载 shield；
-- 服务自身卸载会失活并释放包装；
-- 第三方保留的旧 wrapper 直通原方法。
+[shield.js](shield.js) 在父代理的 `followup`、`steer` 和 `inject` 入口检查投递。带来源标记时先核对 `subagent-settled` 和发送者会话编号。来源明确是普通用户时，即使正文里引用了相同提示也应正常交付。
 
-## 状态
+缺少发送者信息时，才检查首个文本块的结算前缀以及可验证的身份。[identity.js](identity.js) 保存短期身份提示和按父对象区分的一次性结算记录。默认上限为 128，保留时间为 10 分钟。它们只存在于当前进程，重启后不能依靠这些记录追溯旧消息。
 
-启动后检查：
+## 调试顺序
 
-```text
-/guide/api/state → settlementShield.mode = active
-                   settlementShield.inject = true
-```
+1. 在面板状态中查 `settlementShield.mode` 和 `inject`。出现 `partial` 时，确认实际投递走的是哪个入口。
+2. 对照相同父对象、不同子会话的消息，检查普通任务的结果仍然送达。
+3. 核对是面板刷新还是防护服务本身卸载。两者独立，防护服务卸载后原方法应继续工作。
 
-缺服务时 panel 报告 `off` / `host-service-unavailable`。单独卸载 shield 会有意解除防护。
-
-## 安装
-
-由 manager 六组件安装/升级流程管理，配置位于 `guide-shield/cordis.patch.yml`，默认 `enabled:true`、`inject:true`。不要与旧 panel 自定义 shield override 同时生效。
-
-## 边界
-
-- 不覆盖服务自身卸载/HMR、整个 subagent/sessions 服务替换；
-- 不承诺硬崩溃的数据耐久性；
-- 不承诺未知宿主版本；
-- shield 与 panel 的生命周期独立，回退需配套源码版本和 profile。
-
-## 验证
-
-```powershell
-node guide-panel/scripts/lifecycle-smoke.mjs
-```
-
-使用隔离 profile、panel 复制件和真实 Host 进程，不访问真实 desktop、不调用外部模型。
+测试位于仓库的面板测试目录，从根目录运行 `node --test guide-panel/test/shield.test.mjs guide-panel/test/identity.test.mjs`。更多排查步骤见[故障排查](../docs/TROUBLESHOOTING.md)。

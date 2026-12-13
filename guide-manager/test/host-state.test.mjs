@@ -41,8 +41,8 @@ function fixture() {
   }
   writeJson(join(install, 'package.json'), {
     name: '@deepseek-ai/dsh-desktop-runtime',
-    version: '0.2.1-rc.3',
-    dependencies: { '@deepseek-ai/cordis': '4.0.5' },
+    version: '0.2.2-rc.5',
+    dependencies: { '@deepseek-ai/cordis': '4.1.0' },
   })
   return { root, home, profile, install }
 }
@@ -58,11 +58,11 @@ function makeCtx(data, { manager = true, bundles, rows, services = {}, setPlugin
   })
   store.set('webServer', { register() {} })
   store.set('connection', { requestRejection() {} })
-  store.set('clientModules', { release: { version: '0.2.1-rc.3', commit: 'be72761ee1a6736ebcdf4f3739363b083ae53c98' } })
+  store.set('clientModules', { release: { version: '0.2.2-rc.5', commit: 'be72761ee1a6736ebcdf4f3739363b083ae53c98' } })
   store.set('pluginPackages', {
     packageOf(name) {
-      if (name === '@deepseek-ai/cordis') return { version: '4.0.5' }
-      if (name === 'dsh-better-sidebar') return { version: '0.28.2' }
+      if (name === '@deepseek-ai/cordis') return { version: '4.1.0' }
+      if (name === 'dsh-better-sidebar') return { version: '0.33.0' }
       if (PACKAGES.includes(name)) return { version: declaredVersion(name), manifestPath: join(data.profile, 'node_modules', ...name.split('/'), 'package.json') }
       return undefined
     },
@@ -126,6 +126,23 @@ test('new installation after uninstall gets its own health check despite older p
     assert.equal(state.installation.verification, 'restart-health-check-failed')
     assert.equal(state.packageManagement.verification, 'superseded')
     assert.equal(state.maintenance.verification, 'superseded')
+  } finally { rmSync(data.root, { recursive: true, force: true }) }
+})
+
+test('a restarted install verifies while host artifact hashes are retired', async () => {
+  const data = fixture()
+  try {
+    const { ctx, store } = makeCtx(data, { services: componentServices })
+    const root = join(data.profile, '.guide-manager')
+    writeJson(join(root, 'install-result.json'), {
+      schema: 1, planId: 'retired-artifacts', status: 'installed-awaiting-restart',
+      startedAt: '2020-01-03T00:00:00Z', finishedAt: '2020-01-03T00:00:01Z',
+      entries: [{ key: 'preset', version: declaredVersion('@local/dsh-guide-preset') }],
+    })
+    await apply(ctx, { checkArtifacts: false })
+    const state = await store.get('guideManager').getState()
+    assert.equal(state.host.artifacts.checked, false)
+    assert.equal(state.installation.verification, 'verified-running')
   } finally { rmSync(data.root, { recursive: true, force: true }) }
 })
 

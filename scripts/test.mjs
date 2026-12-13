@@ -12,10 +12,25 @@ if(!process.env.npm_execpath){
     join(dirname(process.execPath),'..','lib','node_modules','npm','bin','npm-cli.js')].find(path=>existsSync(path))
   if(npmCli)process.env.npm_execpath=npmCli
 }
-const paths=['guide-sidebar-adapter/scripts/build.mjs --check']
-for(const dir of ['guide-panel','guide-admission','guide-sidebar-adapter','guide-manager'])for(const name of readdirSync(resolve(root,dir,'test'))){
-  if(!name.endsWith('.test.mjs')||['projection-runtime.test.mjs','official-consumers.test.mjs'].includes(name))continue
-  paths.push(`${dir}/test/${name}`)
+// Historical (0.2.1-era) paths kept for reference only; see each file header.
+// The retired better-sidebar facade and its generated client are no longer
+// injected or loaded, so their suites and the generated-client --check are not
+// part of the run. Delete this exclusion only together with the code.
+const historical=new Set([
+  'guide-panel/test/projection-runtime.test.mjs',
+])
+const paths=['scripts/sync-guide-engine.mjs --check']
+for(const dir of ['guide-panel','guide-admission','guide-goal-adapter','guide-sidebar-adapter','guide-manager'])for(const name of readdirSync(resolve(root,dir,'test'))){
+  if(!name.endsWith('.test.mjs'))continue
+  const path=`${dir}/test/${name}`
+  if(historical.has(path))continue
+  paths.push(path)
+}
+for(const name of (existsSync(resolve(root,'guide-preset','test'))?readdirSync(resolve(root,'guide-preset','test')):[])){
+  if(name.endsWith('.test.mjs'))paths.push(`guide-preset/test/${name}`)
+}
+for(const name of (existsSync(resolve(root,'guide-engine','test'))?readdirSync(resolve(root,'guide-engine','test')):[])){
+  if(name.endsWith('.test.mjs'))paths.push(`guide-engine/test/${name}`)
 }
 const results=await Promise.all(paths.map(path=>new Promise(resolveResult=>{
   const child=spawn(process.execPath,path.split(' '),{cwd:root,windowsHide:true,stdio:['ignore','pipe','pipe']})

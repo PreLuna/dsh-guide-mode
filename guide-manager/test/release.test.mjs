@@ -107,6 +107,9 @@ test('remote release contract, fixed-commit build and explicit GitHub draft life
   const git = (args) => execFileSync('git', args, { cwd: source, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   const commit = () => { git(['add', '.']); git(['-c', 'user.name=Guide release fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'Isolated release fixture']); return git(['rev-parse', 'HEAD']) }
   git(['init', '-q', '--initial-branch=main'])
+  mkdirSync(join(source, '教程'))
+  writeFileSync(join(source, '教程/README.md'), '# 教程')
+  writeFileSync(join(source, '教程/阅读版.html'), '<title>教程</title>')
   const first = commit()
   const build = (name, options = {}) => prepareRemoteRelease({ repositoryRoot: source, commit: first, repository, tag: 'guide-v1.1.0', output: join(root, name), npmCli, ...options })
   const baseline = build('baseline')
@@ -117,6 +120,9 @@ test('remote release contract, fixed-commit build and explicit GitHub draft life
   await t.test('production bundle contains seven verified packages, portable metadata and no token values', () => {
     assert.equal(baseline.plan.publishable, true)
     assert.equal(baseline.plan.assets.length, 11)
+    const notes = readFileSync(join(baseline.directory, 'release-notes.md'), 'utf8')
+    assert.ok(notes.includes('/tree/'+first+'/教程'))
+    assert.ok(notes.includes('教程/阅读版.html'))
     assert.equal(metadata.artifacts.length, 7)
     assert.equal(metadata.release.commit, first)
     assert.equal(metadata.release.source, 'git-commit')

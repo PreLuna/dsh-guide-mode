@@ -108,7 +108,7 @@ export function createMaintenancePlan(state, request, managerRoot, managerCatalo
     target = { ...artifact, key: 'manager', files: inventory.files }
     if (entries[0]?.version === target.version) blockers.push('manager-already-at-target')
   }
-  if (state.host?.dsh?.match !== true || state.host?.cordis?.match !== true) blockers.push('unsupported-maintenance-host')
+  if (state.host?.dsh?.match === false || state.host?.cordis?.match === false) blockers.push('unsupported-maintenance-host')
   const controllerHash = fingerprint(controlInventory(managerRoot))
   const body = { schema: 1, kind, profile: state.profile, components: [...keys].sort(), entries, target,
     managerCatalogPath: kind === 'manager-upgrade' ? managerCatalogPath : null, catalogHash,

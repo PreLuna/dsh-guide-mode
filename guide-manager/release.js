@@ -1,5 +1,5 @@
 /** Phase 5D-0 transport contract. Metadata only: no network, credentials or file IO. */
-import { COMPONENTS } from './core.js'
+import { COMPONENTS, isVersionOrRange } from './core.js'
 import { fingerprint, INSTALL_ORDER, INSTALL_REQUIRES } from './install.js'
 
 export const RELEASE_FILE = 'guide-release.json'
@@ -27,9 +27,9 @@ export function packageAsset(key, version) {
   return `${RELEASE_PACKAGES[key].replace('@', '').replace('/', '-')}-${version}.tgz`
 }
 function host(value) {
-  fields(value, ['dsh', 'build', 'cordis', 'betterSidebar'])
-  if (typeof value.dsh !== 'string' || !/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(value.dsh) || !exact(value.cordis) || !exact(value.betterSidebar)
-    || typeof value.build !== 'string' || !/^[a-f0-9]{7,64}$/.test(value.build)) throw new Error('invalid-release-host')
+  fields(value, ['dsh', 'cordis', 'betterSidebar'], ['build'])
+  if (!isVersionOrRange(value.dsh) || !isVersionOrRange(value.cordis) || !isVersionOrRange(value.betterSidebar)
+    || (value.build !== undefined && (typeof value.build !== 'string' || !/^[a-f0-9]{7,64}$/.test(value.build)))) throw new Error('invalid-release-host')
 }
 
 export function validateSourceConfig(value) {

@@ -1,0 +1,34 @@
+{
+  "upstream": "https://github.com/Fission-AI/OpenSpec",
+  "package": "@fission-ai/openspec",
+  "version": "2.2.0",
+  "commit": "f1cd852f4edce22b8df9548a4df889172ca8ff25",
+  "generatedBy": "openspec init --tools dsh --scope project",
+  "adapter": "Appended DSH Guide adapter section; core method retained",
+  "skills": [
+    {
+      "name": "openspec-apply-change",
+      "upstreamSha256": "a8933b263ab01b4ce0a04ac805bd5321cadab78c84b6717b8617fea7eb2dc7dc"
+    },
+    {
+      "name": "openspec-archive-change",
+      "upstreamSha256": "8ea5eb23ac050a781616c7b951228c9763f62fccb7e0a6537f286679f1c01a08"
+    },
+    {
+      "name": "openspec-explore",
+      "upstreamSha256": "8eb7074d34277cf09e630ebd189a127154b8007d48445824b2c4c676806d501a"
+    },
+    {
+      "name": "openspec-propose",
+      "upstreamSha256": "e353e74472fdef44af4af2c646348085b5b87df60efe06949ca401ff00c972e6"
+    },
+    {
+      "name": "openspec-sync-specs",
+      "upstreamSha256": "75556d2ca69892525698a0c681e0c3deead1e25f3b7b9be5449eaaf1621f026b"
+    },
+    {
+      "name": "openspec-update-change",
+      "upstreamSha256": "ca7ef061078b2260be47c2654e7df29b4c81ac1173dc73cbd565c3ea40879e87"
+    }
+  ]
+}

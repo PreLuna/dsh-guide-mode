@@ -1,128 +1,103 @@
-# 架构
+# 一条指导命令怎样生效
 
-## 1. 总览
+设想你点了「规划」，没有收到提纲。最有用的线索是最后一件已经发生的事。面板可能还在等你确认，宿主可能已经记录了命令，也可能只差你再发一条写提纲的消息。沿着这条路径可以定位插件中负责每一步的代码。
 
-```text
-DSH Host
-├── guide-panel (provider, tab, API, archive)
-│   ├── guide-admission  (native admission/capacity)
-│   └── guide-shield     (settlement guard)
-├── guide-preset         (guide persona/tool face)
-├── guide-goal-adapter   (goal driver/join)
-├── guide-sidebar-adapter(official sidebar projection)
-└── guide-manager        (plugins tab, package transactions, release consumer)
+这篇供开发者排查实现。只想恢复使用，先看[故障排查](TROUBLESHOOTING.md)。
+
+## 从主会话到指导对话
+
+```mermaid
+sequenceDiagram
+    participant P as 面板
+    participant H as DSH 宿主
+    participant G as 指导子会话
+    participant S as 项目简报
+    P->>H: 请求创建指导
+    H->>H: 检查父会话、名额和兼容性
+    H->>G: 交付截至最后一个已完成轮次的历史
+    P->>H: 确认 /guide-mode plan W1
+    H->>G: 执行命令
+    G->>S: 读取并校验 W1
+    G-->>H: 记录当前会话权限与命令结果
+    H-->>P: 返回命令结果
+    P->>G: 另发“请写一份提纲”
+    G-->>P: 模型给出提纲
 ```
 
-六个运行组件互不复制上游 driver/join 源码。`guide` 会话使用 DSH 原生 subagent 机制和独立 preset；两个 adapter 只补充局部视图/并行行为。
+[面板宿主入口](../guide-panel/index.js)注册 `guide-fork`。创建时读取父会话事件，截到最后一个 `turn/end`，包括刚完成的轮次。没有这样的事件时，提供者无法带入已完成的历史。之后主会话的新消息不会持续同步给指导。两边共享工作区文件，各自拥有对话和运行状态。
 
-## 2. 会话与上下文
+**判断身份要看子会话自己的描述记录。** 父会话传来的历史也可能有子代理事件。只看标题前缀或搜索全部历史，容易把普通任务认成指导，影响名额、等待和通知。
 
-- `guide-panel` 注册独立 `guide-fork` provider；
-- 创建时 seed 父会话最后一个 completed turn 之前的事件；
-- 首次 `delivery:caller` 建立父/子身份，后续支持冷恢复；
-- 指导在原生 `subagentchat` 对话页运行，写入普通会话存储；
-- 关闭页签只隐藏 UI，不销毁会话；
-- 归档停止执行、保留历史，可取消归档恢复。
+### 谁能新建一段指导
 
-上下文继承只选择已完成轮次，避免把半轮消息带入指导。
+[准入服务](../guide-admission/core.js)按父会话所在的根池计算。默认最多 4 个指导，为普通工作预留 2 个名额。例如宿主容量为 8，池内已有 5 个活跃成员，其中 2 个是指导，还可以再开 1 个。第 7 个成员会占用预留名额。读不到容量时仍检查指导数量上限。
 
-## 3. Goal 并行与准入
+面板先调用 `assertAvailable`。当 `enforcement` 为 `public-start-activation` 时，宿主启动入口还会复查。`advisory-panel-assert` 表示只有面板提前检查，其他入口不具备同等保证。身份无法判断、父会话失效或服务不可用时，检查返回的原因，别把所有拒绝都归为容量已满。
 
-- `guide-goal-adapter` 复用原 `goal` driver/join；
-- 信任的直属指导不阻塞父会话续轮；
-- 普通工作、pending、closing、external、身份未知仍等待；
-- `guide-admission` 在原生同步路径占槽前检查容量；
-- C 跟 Host、R 按原生池、M 按 profile 全局；
-- 零预算禁止进入。
+## 从按钮到命令结果
 
-身份可信度来自 provider 关系，不来自 label 前缀；两者不能互相替代。
+[面板客户端](../guide-panel/client.js)根据选择生成命令，确认后发送。现在已有 W1，单独发 `/guide-mode plan W1` 时，宿主按目标会话的状态决定走哪条路径。
 
-## 4. 模型投影与结算
+| 会话情况 | 宿主采取的动作 | 怎样确认结果 |
+|---|---|---|
+| 目标已在线 | `/guide/api/command` 校验父子关系，在目标代理上调用 `commands.execute` | 看返回的命令结果。请求失败时不要把原命令当作普通聊天重发 |
+| 目标需要唤醒 | 记录已有的命令事件，再通过 `subagents.prompt` 唤醒，交给预设的 `agent/pre-step` 处理 | 等待新出现的 `command/done`。8 秒内没等到时返回 `queued`，先读回状态再考虑是否重发 |
+| 还没有目标 | 从面板创建子会话，把首条命令交给预设处理 | 先确认创建成功，再核对首次命令。创建线程本身不会授予执行权限 |
 
-- 主会话模型 `list_agents` 隐藏指导及其后代；
-- 模型对指导的 `send_message` / `interrupt_agent` 被拒绝；
-- 普通工作与指导向父级回报放行；
-- `guide-shield` 是独立 Host 服务，包装父 `followup`/`steer`/`inject`；
-- 已登记指导的 settled 通知被丢弃；
-- panel 热更新不卸载 shield；shield 自身卸载会失活并释放包装；
-- 第三方保留的旧 wrapper 直通原方法。
+[命令处理器](../guide-preset/commands.js)把命令和模型任务分开。单独授权可以成功结束，全程无需生成提纲。对于带任务的 `plan` 或 `execute`，预处理路径会把成功授权后的任务交给当前模型轮次，直接命令路径则使用宿主的 `followup` 能力。查问题时分别检查命令事件和实际消息，避免误以为权限已经生效就代表任务也完成了。
 
-## 5. Sidebar
+### 面板怎样读到状态
 
-- 使用官方 `dsh-better-sidebar@0.28.2`；
-- `guide-sidebar-adapter` 提供局部 sessions facade；
-- 树/图/计数/auto-open 共用过滤结果；
-- 任务页底部独立指导专区，可混合分组；
-- 不构建/覆盖官方 sidebar；官方升级需重新核验产物。
+`/guide/api/` 下的路由供插件客户端使用。宿主先做连接检查，再接受单层路径的 POST 请求。请求体上限为 64 KiB，单行命令长度上限为 4096 个 JavaScript 字符串单位。
 
-## 6. 管理页
+- `ping` 和 `state` 查看服务、兼容性、准入、模型工具可见性、通知防护和目标驱动状态。
+- `project` 读取[简报摘要](../guide-panel/project.js)，`skills` 查询技能，`runtime` 查询指导会话状态。摘要用于界面展示，执行命令前仍要读取完整简报。
+- `question` 和 `answer` 交给[提问服务](../guide-panel/questions.js)匹配会话和问题编号。`proposal` 读取建议。只有用户发送建议中的命令，才进入命令处理器。
+- `start` 和 `command` 负责创建和投递。宿主不具备写入所需的接口时，这两条路径会拒绝操作。
 
-`guide-manager` 是独立 Host + client bundle：
+## 为什么昨天的权限和验收会变化
 
-- 在官方插件页注册「指导」tab；
-- Host 通过官方 `pluginManager.listPlugins()`/`listBundles()` 或 profile manifest 读取组件；
-- 汇总宿主 BOM、产物哈希、`guide` skill、skills manager、包缓存、事务和恢复状态；
-- `/guide-manager/api/state` 输出当前状态；
-- 所有写操作经过 connection 围栏、计划指纹和确认；
-- panel/sidebar 启停走官方热切换；admission/shield/goal 走冷 pending；
-- manager 自身通过独立控制器副本升级/恢复。
+把同一件事分开看，可以解释很多看似矛盾的界面状态。
 
-## 7. 包事务
+| 要回答的问题 | 从哪里读取 | 什么会使结论变化 |
+|---|---|---|
+| 现在做哪件事 | [项目存储](../guide-preset/store.js)读取 `.guide/PROJECT.md` 中的结构化记录 | 编辑工作项、改变前置条件或从别的会话写入 |
+| 这段会话能否动手 | [运行状态](../guide-preset/runtime.js)根据宿主会话事件还原模式、授权、委托和检查点 | 暂停、撤权、范围变化或切换会话 |
+| 这次检查是否可信 | [回执读取器](../guide-preset/receipts.js)按索引查当前运行状态或原始宿主记录 | 原会话不可读、工作区或标准变化、文件内容变化 |
 
-### 7.1 四文件
+### 修改简报时
 
-所有冷事务保护：
+[纯核心](../guide-engine/core/index.js)负责校验、更新、合并、排序和验收规则。宿主适配层提供时间、身份、文件访问和内容摘要。预设随包携带核心副本，改动应从 `guide-engine/core/` 开始，按[开发流程](DEVELOPMENT.md)同步。
 
-- `package.json`
-- `pnpm-lock.yaml`
-- `cordis.patch.yml`
-- `pnpm-workspace.yaml`
+同时编辑时有两道检查。调用方给出的 `expectedVersion` 已经过期，会先得到版本错误。读取后到落盘之间若又有人写入，普通更新遇到 `FS_STALE_VERSION` 时会重读，以原稿、自己的修改和最新记录做三方合并。检查返回的 `conflicts`，不要假定同字段冲突已经按你的选择解决。工作项预览过期则应基于新记录重新预览。
 
-### 7.2 执行
+### 写文件时
 
-- 首次安装：`install-pending.json` → `apply-install.mjs`；
-- 组件升级/恢复：`package-pending.json` → `apply-package.mjs`；
-- 卸载/修复/manager 升级：`maintenance-pending.json` → `apply-maintenance.mjs`；
-- link 迁移：`migration-pending.json` → `apply-migration.mjs`。
+[工具守卫](../guide-preset/guard.js)检查当前模式、工作项和目标路径。授权绑定项目、工作项、标题、理由、标准、前置条件、目标关联和范围修订号。规划或验证委托在同一会话仅补充说明字段时有条件地保留。执行委托没有这项例外。
 
-执行器在官方 profile 锁内：
+委托执行下，写入或运行终端命令还要核对检查点的工作项、当前回合和任务摘要。用户点「继续」后这一轮才能继续。通过 `write` 或 `edit` 改文件时，[快照模块](../guide-preset/snapshot.js)在真正写入前保存旧内容或“文件原本不存在”的事实。终端命令的副作用不在文件快照内。具体范围见[权限说明](PERMISSIONS.md)。
 
-1. 校验计划/profile/包 SHA；
-2. 备份四文件和旧包；
-3. 用官方 pnpm 安装/删除；
-4. 核对版本、契约、宿主和配置；
-5. 失败恢复旧图；
-6. 恢复失败写 `recovery-required` 并保持停止。
+### 验收时
 
-### 7.3 自动执行
+[验收工具](../guide-preset/tools/guide-verify.js)逐条匹配当前有效证据。以搜索练习为例，绑定测试通过只能满足测试条目，仍需本人确认列表顺序。把简报文字改成“通过”无法补出原始回执。
 
-`execution.js` 绑定计划、pending、四文件、控制器与 Host 身份。确认后由 Windows 自带 PowerShell/WMI 在 DSH 树外启动 worker，浏览器 ack 前不停机。新 Host 核对通过后才标记 completed。
+读取已有通过记录时，存储层会核对工作区摘要。发现摘要不符，旧验收显示 `stale`。无法取得可比较的摘要时，显示 `needs-review`。原为 `verified` 的工作项会在读出的状态里回到 `done`。这解释了为什么新增一份长评也可能让旧的上手说明需要复核。可用[动手实验](../教程/06-实验.md#证据过期实验)观察。
 
-## 8. 远端来源
+## 指导和主会话同时工作
 
-- 发布清单 schema 4，固定 tag/commit 和附件 SHA；
-- 消费端查询公开 Release，按依赖闭包下载；
-- 写缓存前校验 SHA/tar/包身份/契约/宿主；
-- 准备目录交给本地 install/upgrade/maintenance/migration 事务；
-- 网络阶段不修改 profile；
-- 同版本改字节、未知 schema、缺少依赖均拒绝。
+这四个问题分别由不同组件处理，排错时可以先分清是哪种现象。
 
-## 9. 恢复与缓存
+- **主会话能否看到或控制指导**　[模型工具投影](../guide-panel/model-projection.js)在代理作用域内处理 `list_agents`、`send_message` 和 `interrupt_agent`。检查实际启用状态，部分兼容时并非每条路径都能生效。
+- **指导结束后谁接收通知**　[结算防护](../guide-shield/README.md)按父对象和子会话身份匹配迟到的结算通知。面板卸载与该服务的生命周期相互独立。
+- **主会话的目标还要等谁**　[目标适配器](../guide-goal-adapter/README.md)只影响目标驱动自己的等待。只剩正在运行的指导时可以继续。普通任务、外部任务或无法确认身份的成员仍交给宿主处理。
+- **任务页在哪里显示指导**　[侧栏适配器](../guide-sidebar-adapter/README.md)改变任务页的列表视图，保留按编号查找会话的能力。缺少适配器时仍可用右侧指导面板。
 
-- `recovery.js` 只读诊断中断回执/事务；
-- `recover-hard-interrupt.mjs` 在 Host 停止后显式恢复；
-- 不盲删 pending；
-- `cache.js` 清点固定缓存，按 SHA 重建；
-- 缓存重建只写缓存文件，不改变依赖图。
+关闭页签只收起视图。手动归档调用宿主的 `archiveSession` 并停止活动。重新打开后，从实际会话状态判断权限。
 
-## 10. 安全边界
+## 插件升级发生在哪里
 
-- 公开源不需要 token；私有源从本机环境读取，不进入浏览器/URL；
-- 不信任 HTTP 客户端传任意 npm spec、URL 或脚本；
-- 支持版本固定，未知 DSH/Cordis/sidebar 进入只读或 unsupported；
-- 包为 `UNLICENSED`，公开可见不等于再分发授权；
-- 指导使用真实写权限，执行前需保存工作。
+[管理器](../guide-manager/README.md)把安装操作分成准备、执行、重启核验。预览时收集目标配置、版本和文件摘要。确认后保存待执行计划，外部执行器复核并在锁内备份配置，调用包管理器。重新启动的宿主再核对计划编号、安装结果和组件状态。因此“已下载”“已准备”和“正在运行”分别代表不同进度。
 
-## 11. 数据与兼容
+安装文件属于 DSH 的配置目录，项目简报属于工作区。维护安装包时按[运维指南](OPERATIONS.md)核对依赖来源，排查工作进度时回到[项目简报](REFERENCE.md)。
 
-profile 四文件之外的数据（会话、skill、缓存）由 DSH 管理。只声明数据 schema 1；跨 schema 迁移、registry/git 来源迁移和损坏配置语义修复不在当前范围。见 [限制与兼容](LIMITS.md)。
+[返回文档首页](README.md)

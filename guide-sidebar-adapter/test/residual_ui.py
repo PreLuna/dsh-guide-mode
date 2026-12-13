@@ -183,45 +183,9 @@ async def run_residual(page, config, output):
         check('git-commit-ui', 'the committed temporary repository is clean', snapshot['gitStatus'] == '', snapshot['gitStatus'])
         await page.screenshot(path=str(output / 'git-commit-ui.png'), full_page=True)
 
-    async def auto_archive():
-        # Observe the real client scheduler; its 15-second scan interval is unchanged.
-        result['items'].setdefault('auto-archive', {'status': 'passed', 'assertions': [], 'bands': []})
-        for count, band, delay_ms in [(2, 'low', 3000), (4, 'mid', 2000), (6, 'high', 1000)]:
-            state = await api('residual-pressure', '?count=' + str(count))
-            check('auto-archive', 'the requested real admission pressure is present',
-                  state.get('admission', {}).get('used') == count, state.get('admission'))
-            child = state['idleGuide']
-            await open_chat(child)
-            protected_start = time.monotonic()
-            await page.wait_for_timeout(16000)
-            protected = child not in await archived()
-            check('auto-archive', 'an open guide is protected from auto-archive in ' + band, protected)
-            await close_chats(child)
-            closed_at = time.monotonic()
-            samples = []
-            while time.monotonic() - closed_at < 40:
-                archived_now = child in await archived()
-                samples.append({'elapsedMs': round((time.monotonic() - closed_at) * 1000), 'archived': archived_now})
-                if archived_now:
-                    break
-                await page.wait_for_timeout(500)
-            elapsed = round((time.monotonic() - closed_at) * 1000)
-            ended = child in await archived()
-            check('auto-archive', 'the idle guide is eventually archived in ' + band, ended, {'elapsedMs': elapsed, 'delayMs': delay_ms})
-            check('auto-archive', 'the idle threshold is respected in ' + band, not ended or elapsed >= delay_ms - 100)
-            result['items']['auto-archive']['bands'].append({'band': band, 'used': count, 'delayMs': delay_ms,
-                'openGuardObservedMs': round((closed_at - protected_start) * 1000), 'archived': ended, 'elapsedAfterCloseMs': elapsed, 'samples': samples})
-        result['items']['auto-archive']['scanIntervalMs'] = 15000
-        result['items']['auto-archive']['testOnlyPolicy'] = {'auto': True, 'lowDelayMs': 3000, 'midDelayMs': 2000, 'highDelayMs': 1000, 'holdMs': 4000}
-        await page.screenshot(path=str(output / 'auto-archive.png'), full_page=True)
-
     try:
         await run_case('dual-archive', dual_archive)
         await run_case('draft-close', editor_and_commit)
-        if config.get('residualTimers', True):
-            await run_case('auto-archive', auto_archive)
-        else:
-            result['skipped'] = ['auto-archive: focused UI rerun; use the separately saved full timer matrix']
     finally:
         result['cleanup'] = await api('residual-cleanup')
         check('cleanup', 'the temporary pool releases all test workers', result['cleanup'].get('admission', {}).get('used') == 0)

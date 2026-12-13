@@ -1,6 +1,6 @@
 /** Shared offline npm pack and fixed-commit materialization. Never publishes. */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { artifactInventory } from '../../guide-manager/artifacts.js'
 import { digest, fingerprint } from '../../guide-manager/install.js'
@@ -48,10 +48,24 @@ export function materializeCommit(repositoryRoot, requestedCommit, output) {
   mkdirSync(output, { recursive: true })
   const archive = join(output, 'source.zip')
   git(['archive', '--format=zip', '--prefix=source/', '-o', archive, commit])
-  const entries = execFileSync('tar', ['-tf', archive], { encoding: 'utf8', windowsHide: true }).split(/\r?\n/).filter((item) => item && !item.endsWith('/')).map((item) => item.replace(/^source\//, '')).sort()
-  const expected = git(['ls-tree', '-r', '--name-only', commit]).trim().split('\n').sort()
+  // Windows tar implementations disagree on decoding non-ASCII names in
+  // `git archive` zips. Materialize through Git's own index instead.
+  const expected = git(['ls-tree', '-rz', '--name-only', commit]).split('\0').filter(Boolean).sort()
+  if (expected.some(path => /^(?:教程示例|\.guide|\.scratch|\.local-archive|\.dsh-pilot|dist)\//.test(path))) throw new Error('private-source-artifacts')
+  const source = join(output, 'source')
+  mkdirSync(source, { recursive: true })
+  const index = join(output, '.source-index')
+  const env = { ...process.env, GIT_INDEX_FILE: index }
+  try {
+    execFileSync('git', ['read-tree', commit], { cwd: repositoryRoot, env, windowsHide: true })
+    execFileSync('git', ['--work-tree', source, 'checkout-index', '-a', '-f'], { cwd: repositoryRoot, env, windowsHide: true })
+  } finally {
+    rmSync(index, { force: true })
+  }
+  const entries = readdirSync(source, {recursive:true,withFileTypes:true})
+    .filter(entry => entry.isFile()).map(entry => join(entry.parentPath, entry.name).slice(source.length+1).replaceAll('\\','/')).sort()
   if (fingerprint(entries) !== fingerprint(expected)) throw new Error('source-archive-inventory-mismatch')
-  execFileSync('tar', ['-xf', archive, '-C', output], { windowsHide: true })
+
   return { commit, sourceRoot: join(output, 'source'), archive, files: entries.length }
 }
 

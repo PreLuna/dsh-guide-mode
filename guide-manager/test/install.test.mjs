@@ -193,8 +193,8 @@ function managerContext(data, { reject = false } = {}) {
   const store = new Map()
   let route
   store.set('profileContext', { dir: data.profile, name: 'isolated', home: data.root, installAnchor: join(data.root, 'install.json') })
-  store.set('clientModules', { release: { version: '0.2.1-rc.3', commit: 'be72761' } })
-  store.set('pluginPackages', { packageOf(name) { return name === '@deepseek-ai/cordis' ? { version: '4.0.5' } : undefined } })
+  store.set('clientModules', { release: { version: '0.2.2-rc.5', commit: 'be72761' } })
+  store.set('pluginPackages', { packageOf(name) { return name === '@deepseek-ai/cordis' ? { version: '4.1.0' } : undefined } })
   store.set('pluginManager', { listPlugins: async () => [], listBundles: () => [] })
   store.set('webServer', { register(options) { route = options; return () => {} } })
   store.set('connection', { requestRejection: () => reject ? 403 : undefined })
