@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, rmSync } from 'node:fs'
 import { resolve, dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
@@ -29,8 +29,18 @@ if (git(['-c', 'core.quotepath=false', 'ls-tree', '-r', commit]).split('\n').som
 execFileSync('git', ['archive', '--format=zip', '--prefix=dsh-guide-mode/', '-o', join(output, sourceName), commit], { cwd: root, windowsHide: true })
 const verificationRoot = join(output, 'source-for-verification')
 mkdirSync(verificationRoot)
-execFileSync('tar', ['-xf', join(output, sourceName), '-C', verificationRoot], { windowsHide: true })
+// Materialize through Git's index rather than extracting the archive: Windows
+// tar implementations disagree on decoding non-ASCII names in git archive zips.
 const sourceRoot = join(verificationRoot, 'dsh-guide-mode')
+mkdirSync(sourceRoot, { recursive: true })
+const index = join(output, '.source-index')
+const env = { ...process.env, GIT_INDEX_FILE: index }
+try {
+  execFileSync('git', ['read-tree', commit], { cwd: root, env, windowsHide: true })
+  execFileSync('git', ['--work-tree', sourceRoot, 'checkout-index', '-a', '-f'], { cwd: root, env, windowsHide: true })
+} finally {
+  rmSync(index, { force: true })
+}
 const sourceEntries = listFiles(sourceRoot)
 const expected = git(['-c', 'core.quotepath=false', 'ls-tree', '-r', '--name-only', commit]).split('\n').sort()
 if (sourceEntries.some(path => /^(?:教程示例|\.guide|\.scratch|\.local-archive|\.dsh-pilot|dist)\//.test(path))) throw Error('Private files in source snapshot')
