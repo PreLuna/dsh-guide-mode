@@ -2,8 +2,9 @@ node_modules/
 **/node_modules/
 evidence/
 better-sidebar-fork/
-docs/archive/
 dist/
+.dsh-pilot/
+.scratch/
 **/__pycache__/
 *.pyc
 *.zip
@@ -14,3 +15,6 @@ dist/
 *.tgz
 .DS_Store
 Thumbs.db
+/.guide/
+/.local-archive/
+/教程示例/

@@ -4,9 +4,9 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   COMPONENTS,
-  ARTIFACT_REQUIREMENTS,
   MANAGER_ACTION,
   actionForComponent,
+  artifactHealthPasses,
   buildEdges,
   coldIntent,
   componentStatus,
@@ -550,7 +550,7 @@ async function collectState(ctx, config = {}) {
     const component = components.find((item) => item.key === entry.key)
     return component?.version === entry.version && component?.enabled === true && ['ready', 'ready-unverified'].includes(component?.status)
   }) && host.dsh.match === true && host.cordis.match === true
-    && [...new Set(receipt.entries.flatMap((entry) => ARTIFACT_REQUIREMENTS[entry.key] ?? []))].every((name) => host.artifacts.items?.some((item) => item.name === name && item.match === true))
+    && artifactHealthPasses(host, receipt.entries)
     && !edges.some((edge) => receipt.entries.some((entry) => entry.key === edge.from) && ['blocked', 'conflict'].includes(edge.status))
   state.installation = {
     phase: 'phase-5a',
@@ -570,7 +570,7 @@ async function collectState(ctx, config = {}) {
     return component?.version === entry.version && component?.contract === entry.contract && component?.enabled === (entry.enabled !== false)
       && (entry.enabled === false ? component?.status === 'disabled' : ['ready', 'ready-unverified'].includes(component?.status))
   }) && host.dsh.match === true && host.cordis.match === true
-    && [...new Set(packageReceipt.entries.flatMap((entry) => ARTIFACT_REQUIREMENTS[entry.key] ?? []))].every((name) => host.artifacts.items?.some((item) => item.name === name && item.match === true))
+    && artifactHealthPasses(host, packageReceipt.entries)
     && !edges.some((edge) => packageReceipt.entries.some((entry) => entry.key === edge.from) && ['blocked', 'conflict'].includes(edge.status))
   state.packageManagement = {
     phase: 'phase-5b', ...packages,

@@ -18,13 +18,6 @@ window.__ModuleLoader__.load({
     const EMPTY_IDS = []
     const EMPTY_ENTRIES = []
 
-    // Mirrors the host defaults; the host's /guide/api/state replaces this
-    // document once it answers. O5 keeps automatic archiving opt-in: the
-    // scheduler starts only after the host reports `archive.auto === true`.
-    const DEFAULT_LIMITS = {
-      archive: { auto: false, lowDelayMs: 600_000, midDelayMs: 180_000, highDelayMs: 30_000, holdMs: 120_000 },
-    }
-    const ARCHIVE_TICK_MS = 15_000
 
     const zh = {
       title: '指导',
@@ -60,7 +53,7 @@ window.__ModuleLoader__.load({
       copyId: '复制 ID',
       copied: '已复制',
       archivedDone: '已休眠',
-      closeHint: '关闭对话页签只会暂时收起页面；会话仍在，点「打开」即可回来。开启自动归档后，闲置的指导对话会在子代理名额紧张时休眠，「重新打开」即唤醒（首条消息要冷启动几秒）。',
+      closeHint: '关闭对话页签只会暂时收起页面；会话仍在，点「打开」即可回来。手动归档的指导对话会休眠，「重新打开」即唤醒（首条消息要冷启动几秒）。',
       unavailable: '工作区服务不可用',
       noThreadsSurface: '当前部署打不开侧栏对话页，已改为在主界面打开',
       legacy: '改用独立会话（不继承上下文）',
@@ -78,6 +71,98 @@ window.__ModuleLoader__.load({
       taskSectionOpenPanel: '打开指导面板',
       taskSectionOpening: '打开中…',
       retry: '重试',
+      startHint: '开始框可输入普通问题，或 /guide-mode …：会在新指导对话中执行命令；命令后同一行（discuss/pause）或后续行会作为后续问题。',
+      composerHint: '在指导对话的输入框直接发送 /guide-mode …（例如 /guide-mode discuss）；宿主会执行命令并显示命令记录，不经过模型。',
+      projectInvalid: '项目简报存在，但状态块无法解析（GUIDE_STATE_INVALID）；请先从 git 或备份恢复，或删除该文件后重新建档，再从面板授权。',
+      projectUnreadable: '项目简报暂时无法读取。',
+      projectTooLarge: '项目简报超过 2 MiB，已拒绝读取。',
+      wizardTitle: '先建立项目简报',
+      wizardIntro: '当前工作区还没有 .guide/PROJECT.md。写下项目目标，一键创建草案；之后可以在面板里选择工作项、讨论、规划或执行。',
+      wizardGoalLabel: '项目目标',
+      wizardGoalPlaceholder: '例：做一个让用户看懂项目、决定下一步的指导面板',
+      wizardNeedGoal: '先写下项目目标，再创建项目简报',
+      wizardCreate: '一键创建项目简报',
+      wizardCreating: '正在创建项目简报…',
+      wizardDiscuss: '先讨论',
+      wizardHint: '创建走现有的 /guide-mode setup 命令：仍由这次真人点击发起，不新增授权入口。',
+      authTitle: '按工作项推进',
+      authIntro: '选择工作项，用现有 /guide-mode 命令讨论、规划、执行或暂停。命令本身才是授权依据，面板不会替命令宣布成功。',
+      authSelectLabel: '工作项',
+      authNoItems: '项目简报里还没有工作项；先在指导对话里用 /guide-mode add 建立工作包。',
+      authSummaryHint: '面板只读取简报摘要；规划和执行前，命令会重新读取并完整校验，简报有问题时这两个命令会拒绝并说明原因。',
+      authVersion: '简报版本',
+      briefReadTag: '读 v',
+      itemNew: '新建工作项',
+      itemEdit: '编辑',
+      itemNewTitle: '新建工作项',
+      itemEditTitle: '编辑工作项',
+      itemTitle: '标题',
+      itemWhy: '为什么做',
+      itemCompletion: '完成标准',
+      itemAcceptance: '验收条目',
+      itemAcceptanceHint: '每行：node-test 路径 / npm-test 脚本 / user 文本',
+      itemPreview: '预览变更',
+      itemConfirm: '确认写入',
+      itemCancel: '取消',
+      itemInvalidation: '修改验收条目会使现有授权和旧回执失效。',
+      itemNoItem: '先选择一个工作项',
+      itemNeedTitle: '先填写标题',
+      itemTooLong: '编辑内容超过命令上限，请精简验收条目。',
+      itemSaved: '工作项已写入；命令是本次用户授权。',
+      itemProposal: '尚未写入；确认后才会修改项目简报。',
+      authDiscuss: '讨论',
+      authPlan: '规划',
+      authExecute: '执行',
+      authPause: '暂停',
+      authDelegatePlan: '委托规划',
+      authDelegateVerify: '委托验证',
+      authDelegateExecute: '委托执行（可能写代码）',
+      authDelegateHint: '规划/验证可自回基文档字段；执行不回基，可能改代码；归档才硬收权',
+      authDelegateExisting: '已有该工作项同作用域的委托对话，已打开原对话。',
+      authDelegateConfirmTitle: '确认委托执行（可能写代码）',
+      authDelegateExecuteWarn: '委托执行可能修改代码；面板不保存任何授权，命令才是授权依据。',
+      authDelegateConfirmSend: '确认委托',
+      authStatusTodo: '待开始',
+      authStatusDoing: '进行中',
+      authStatusDone: '完成（待验证）',
+      authStatusVerified: '已验证',
+      authStatusBlocked: '阻塞',
+      authStatusDeferred: '暂缓',
+      authReasonNoItem: '先选择一个工作项',
+      authReasonDeferred: '工作项已暂缓；先用 /guide-mode resume 恢复',
+      authReasonVerified: '该工作项已验证，不能建立 standing 委托',
+      authReasonBlocked: '工作项处于阻塞状态',
+      authReasonPreconditions: '前置条件未满足',
+      authReasonFuture: '该工作项属于后续目标',
+      authReasonOutOfScope: '该工作项不在当前目标范围',
+      authReasonNotAllowed: '当前不允许执行',
+      authLevelNone: '纯指导',
+      authLevelPlan: '委托规划',
+      authLevelVerify: '委托验证',
+      authLevelExecute: '委托执行',
+      waitingTag: '等待回答',
+      pausedTag: '已暂停',
+      authSkipQuestion: '跳过',
+      authPauseExplain: '暂停并说明',
+      authQueued: '命令已送达冷启动中的指导会话；执行结果稍后显示在对话里。',
+      authConfirmTitle: '确认发送命令',
+      authConfirmMode: '模式',
+      authConfirmItem: '工作项',
+      authConfirmCriteria: '完成标准',
+      authConfirmNoCriteria: '项目简报还没有写完成标准；先让指导补充，再确认执行。',
+      authConfirmLine: '将发送命令',
+      authConfirmSend: '确认发送',
+      authCancel: '取消',
+      askTitle: '指导在等你回答',
+      askHint: '回答只作为决策输入，不会产生或改变授权。',
+      askCustomPlaceholder: '其他（自己写）',
+      askSubmit: '提交回答',
+      askStale: '这个问题已经过期或被更新；等指导重新提问。',
+      askUnavailable: '提问服务暂不可用，请稍后重试。',
+      proposeTitle: '指导建议',
+      proposeHint: '点击只会发送下面这条现有命令；命令才是授权。',
+      proposeSend: '按建议发送',
+      proposeIgnore: '忽略',
     }
 
     const en = {
@@ -114,7 +199,7 @@ window.__ModuleLoader__.load({
       copyId: 'Copy ID',
       copied: 'Copied',
       archivedDone: 'Sleeping',
-      closeHint: 'Closing the chat tab only hides the page; the session stays and “Reopen” brings it back. When automatic archiving is enabled, idle guidance threads fall asleep while subagent slots are tight; reopening wakes one (the first message cold-starts in a few seconds).',
+      closeHint: 'Closing the chat tab only hides the page; the session stays and “Reopen” brings it back. A manually archived guidance thread sleeps; reopening wakes it (the first message cold-starts in a few seconds).',
       unavailable: 'Workspace service unavailable',
       noThreadsSurface: 'This deployment cannot host the sidebar chat; opened in the main view instead',
       legacy: 'Use a standalone session (no inherited context)',
@@ -132,6 +217,98 @@ window.__ModuleLoader__.load({
       taskSectionOpenPanel: 'Open the guidance panel',
       taskSectionOpening: 'Opening…',
       retry: 'Retry',
+      startHint: 'The start field accepts a normal question or /guide-mode …: the command runs in the new guidance conversation; text after it (discuss/pause) or on following lines becomes the follow-up question.',
+      composerHint: 'Send /guide-mode … (for example /guide-mode discuss) directly in the guidance conversation input; the Host executes it and records the command instead of asking the model.',
+      projectInvalid: 'The project brief exists but its state block cannot be parsed (GUIDE_STATE_INVALID). Restore it from git or a backup, or delete it and create the brief again before authorizing from the panel.',
+      projectUnreadable: 'The project brief cannot be read right now.',
+      projectTooLarge: 'The project brief is larger than 2 MiB and was not read.',
+      wizardTitle: 'Create the project brief first',
+      wizardIntro: 'This workspace has no .guide/PROJECT.md yet. Write the project goal and create the draft in one click; afterwards you can pick a work item here and discuss, plan or execute.',
+      wizardGoalLabel: 'Project goal',
+      wizardGoalPlaceholder: 'e.g. Build a guidance panel that helps users understand the project and choose the next step.',
+      wizardNeedGoal: 'Write the project goal before creating the brief',
+      wizardCreate: 'Create project brief',
+      wizardCreating: 'Creating the project brief…',
+      wizardDiscuss: 'Discuss first',
+      wizardHint: 'Creation still goes through the existing /guide-mode setup command: this click starts it, and no new authorization path is added.',
+      authTitle: 'Proceed by work item',
+      authIntro: 'Pick a work item and use the existing /guide-mode commands to discuss, plan, execute or pause. The command is the authority; the panel never claims a grant succeeded on its own.',
+      authSelectLabel: 'Work item',
+      authNoItems: 'The project brief has no work items yet; add one with /guide-mode add in a guidance conversation.',
+      authSummaryHint: 'The panel only reads a summary. Before planning or executing, the command re-reads and fully validates the brief; a broken brief makes those two commands refuse with the reason.',
+      authVersion: 'Brief version',
+      briefReadTag: 'read v',
+      itemNew: 'New work item',
+      itemEdit: 'Edit',
+      itemNewTitle: 'New work item',
+      itemEditTitle: 'Edit work item',
+      itemTitle: 'Title',
+      itemWhy: 'Why',
+      itemCompletion: 'Completion criteria',
+      itemAcceptance: 'Acceptance criteria',
+      itemAcceptanceHint: 'One line each: node-test path / npm-test script / user text',
+      itemPreview: 'Preview change',
+      itemConfirm: 'Confirm write',
+      itemCancel: 'Cancel',
+      itemInvalidation: 'Editing acceptance criteria invalidates existing grants and old receipts.',
+      itemNoItem: 'Select a work item first',
+      itemNeedTitle: 'Write a title first',
+      itemTooLong: 'The edit exceeds the command limit; shorten the acceptance criteria.',
+      itemSaved: 'Work item written; this user command was the authorization.',
+      itemProposal: 'Nothing has been written yet; the brief changes only after confirmation.',
+      authDiscuss: 'Discuss',
+      authPlan: 'Plan',
+      authExecute: 'Execute',
+      authPause: 'Pause',
+      authDelegatePlan: 'Delegate planning',
+      authDelegateVerify: 'Delegate verification',
+      authDelegateExecute: 'Delegate execution (may write code)',
+      authDelegateHint: 'Plan/verify delegates may write the brief fields back themselves; execute does not and may modify code; only archiving hard-revokes.',
+      authDelegateExisting: 'A delegation conversation for this work item and scope already exists; opened it.',
+      authDelegateConfirmTitle: 'Confirm delegated execution (may write code)',
+      authDelegateExecuteWarn: 'Delegated execution may modify code. The panel stores no authority; the command is the authority.',
+      authDelegateConfirmSend: 'Confirm delegation',
+      authStatusTodo: 'To do',
+      authStatusDoing: 'In progress',
+      authStatusDone: 'Done (unverified)',
+      authStatusVerified: 'Verified',
+      authStatusBlocked: 'Blocked',
+      authStatusDeferred: 'Deferred',
+      authReasonNoItem: 'Choose a work item first',
+      authReasonDeferred: 'This work item is deferred; resume it with /guide-mode resume first',
+      authReasonVerified: 'This work item is verified; a standing delegation cannot be created',
+      authReasonBlocked: 'This work item is blocked',
+      authReasonPreconditions: 'Preconditions are not met',
+      authReasonFuture: 'This work item belongs to a later goal',
+      authReasonOutOfScope: 'This work item is outside the current goal',
+      authReasonNotAllowed: 'Execution is not allowed now',
+      authLevelNone: 'Guidance only',
+      authLevelPlan: 'Delegated planning',
+      authLevelVerify: 'Delegated verification',
+      authLevelExecute: 'Delegated execution',
+      waitingTag: 'Waiting for answer',
+      pausedTag: 'Paused',
+      authSkipQuestion: 'Skip',
+      authPauseExplain: 'Pause and explain',
+      authQueued: 'The command reached a cold-starting guidance conversation; its result will appear there shortly.',
+      authConfirmTitle: 'Confirm command',
+      authConfirmMode: 'Mode',
+      authConfirmItem: 'Work item',
+      authConfirmCriteria: 'Completion criteria',
+      authConfirmNoCriteria: 'The brief has no completion criteria yet; have the guidance write them before confirming.',
+      authConfirmLine: 'Command to send',
+      authConfirmSend: 'Send command',
+      authCancel: 'Cancel',
+      askTitle: 'Guidance is waiting for your answer',
+      askHint: 'An answer is decision input only; it never creates or changes a grant.',
+      askCustomPlaceholder: 'Other (write your own)',
+      askSubmit: 'Submit answer',
+      askStale: 'This question expired or was replaced; wait for the next one.',
+      askUnavailable: 'The question bridge is unavailable; try again later.',
+      proposeTitle: 'Guidance recommendation',
+      proposeHint: 'The click only sends the existing command below; the command is the authority.',
+      proposeSend: 'Send recommendation',
+      proposeIgnore: 'Ignore',
     }
 
     // ── styles ────────────────────────────────────────────────────────────
@@ -142,6 +319,17 @@ window.__ModuleLoader__.load({
       padding: '14px 12px',
       color: 'var(--dsw-alias-label-primary)',
       fontFamily: 'inherit',
+      // The sidebar tab body can be shorter than the panel content. Keep the
+      // whole panel as one ordinary vertical scroll area so later rows and the
+      // composer remain reachable instead of clipping at the pane edge.
+      height: '100%',
+      minHeight: 0,
+      boxSizing: 'border-box',
+      overflowY: 'auto',
+      overflowX: 'hidden',
+      overscrollBehavior: 'contain',
+      scrollbarGutter: 'stable',
+      scrollbarWidth: 'thin',
     }
     const heading = { fontSize: 14, fontWeight: 600, lineHeight: 1.4 }
     const intro = {
@@ -229,15 +417,33 @@ window.__ModuleLoader__.load({
       borderRadius: 8,
     }
     const rowHead = { display: 'flex', alignItems: 'flex-start', gap: 6 }
-    const dot = (running) => ({
+    const dot = (running, waiting = false, paused = false) => ({
       width: 6,
       height: 6,
       marginTop: 5,
       borderRadius: 999,
       flex: '0 0 auto',
-      background: running ? 'var(--dsw-alias-success, #2ea043)' : 'var(--dsw-alias-label-tertiary)',
-      opacity: running ? 1 : 0.5,
+      background: waiting ? 'var(--dsw-alias-state-warn-primary, #d97706)'
+        : paused ? 'var(--dsw-alias-state-error-primary, #dc2626)'
+          : running ? 'var(--dsw-alias-state-success-primary, #2ea043)'
+            : 'var(--dsw-alias-state-idle-primary, #9ca3af)',
+      opacity: waiting || paused || running ? 1 : 0.5,
     })
+    const AUTH_LEVEL_RGB = { 1: '100 116 139', 2: '37 99 235', 3: '124 58 237', 4: '217 119 6' }
+    const AUTH_LEVEL_KEYS = { 1: 'authLevelNone', 2: 'authLevelPlan', 3: 'authLevelVerify', 4: 'authLevelExecute' }
+    function authLevelColor(level) {
+      return AUTH_LEVEL_RGB[level] ?? AUTH_LEVEL_RGB[1]
+    }
+    function authLevelBadgeStyle(level) {
+      const rgb = authLevelColor(level)
+      return {
+        display: 'inline-block', flex: '0 0 auto', padding: '0 6px', borderRadius: 999,
+        fontSize: 10, lineHeight: '17px', whiteSpace: 'nowrap',
+        color: `color-mix(in srgb, rgb(${rgb}) 65%, var(--dsw-alias-label-primary))`,
+        background: `color-mix(in srgb, rgb(${rgb}) 8%, var(--dsw-alias-bg-l1))`,
+        border: `1px solid color-mix(in srgb, rgb(${rgb}) 42%, var(--dsw-alias-border-l2))`,
+      }
+    }
     const rowTitle = {
       flex: '1 1 auto',
       minWidth: 0,
@@ -384,57 +590,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Ordinal of one pressure band; `none` is the floor. */
-    const BAND_RANK = { none: 0, low: 1, mid: 2, high: 3 }
-
-    /**
-     * Pressure band from native used / Host capacity (B1). Parked idle
-     * activations still count until native release. Boundaries are half-open, so 25%
-     * is already `low` and 75% is `high`.
-     */
-    function bandOf(running, capacity) {
-      const ratio = running / Math.max(1, capacity)
-      if (ratio < 0.25) return 'none'
-      if (ratio < 0.5) return 'low'
-      if (ratio < 0.75) return 'mid'
-      return 'high'
-    }
-
-    /** Delay for one band; `null` means "do not archive at this pressure". */
-    function delayForBand(band, archive) {
-      const limits = archive ?? DEFAULT_LIMITS.archive
-      if (band === 'low') return limits.lowDelayMs ?? DEFAULT_LIMITS.archive.lowDelayMs
-      if (band === 'mid') return limits.midDelayMs ?? DEFAULT_LIMITS.archive.midDelayMs
-      if (band === 'high') return limits.highDelayMs ?? DEFAULT_LIMITS.archive.highDelayMs
-      return null
-    }
-
-    /** O5 is opt-in: only an explicit host `archive.auto === true` schedules. */
-    function autoArchiveEnabled(archive) {
-      return archive?.auto === true
-    }
-
-    /**
-     * C3 peak hold: a dropped band stays in force for `holdMs`, so a quick
-     * 3→2 guide drop does not immediately turn a 30s high band into a 3min
-     * mid band. `none` never holds (no pressure means no archive); the caller
-     * keeps the accumulated idle time across the drop.
-     * @returns `{ band, until }`; `until` is 0 when no hold is active.
-     */
-    function nextHold(current, held, until, now, holdMs) {
-      if (current === 'none') return { band: 'none', until: 0 }
-      if (held === 'none' || BAND_RANK[current] >= BAND_RANK[held]) return { band: current, until: 0 }
-      const deadline = until === 0 ? now + holdMs : until
-      if (now >= deadline) return { band: current, until: 0 }
-      return { band: held, until: deadline }
-    }
-
-    /** `hold` while pressure is `none`; `wait` until the delay elapses; then `archive`. */
-    function archiveVerdict(now, since, delay) {
-      if (delay === null) return 'hold'
-      return now - since < delay ? 'wait' : 'archive'
-    }
-
+    // W4: automatic archive was retired; manual archive remains below.
     /** One-line settlement-shield status for the panel; `active` is silent. */
     function shieldNoteFor(shield, t) {
       if (shield?.mode === 'partial') return t('shieldPartial')
@@ -449,11 +605,6 @@ window.__ModuleLoader__.load({
       if (model?.mode === 'unsupported') return t('modelUnsupported')
       if (model?.mode === 'off') return t('modelOff')
       return ''
-    }
-
-    /** How long an idle guide thread may stay resident at the current pressure. */
-    function archiveDelay(running, capacity, archive) {
-      return delayForBand(bandOf(running, capacity), archive)
     }
 
     function resourceChild(address) {
@@ -475,25 +626,6 @@ window.__ModuleLoader__.load({
           || selected?.subagentAddress?.childSessionId === childSessionId
       } catch { return true }
     }
-    function archiveCandidates(records, list) {
-      const result = new Map()
-      for (const [id, record] of Object.entries(records ?? {})) {
-        if (typeof record?.parentSessionId === 'string' && typeof id === 'string' && id.length && record.parentSessionId.length)
-          result.set(id, { id, parentSessionId: record.parentSessionId })
-      }
-      for (const [parentSessionId, projection] of Object.entries(list?.projectionsBySession ?? {})) {
-        const catalog = projection?.values?.subagentCatalog
-        for (const entry of Array.isArray(catalog) ? catalog : []) {
-          if (typeof entry?.id === 'string' && entry.id && entry.label?.startsWith?.(LABEL_PREFIX))
-            result.set(entry.id, { id: entry.id, parentSessionId })
-        }
-      }
-      for (const row of Object.values(list?.byId ?? {})) {
-        if (row?.origin === 'subagent' && typeof row.parentId === 'string' && row.displayTitle?.startsWith?.(LABEL_PREFIX) && !result.has(row.id))
-          result.set(row.id, { id: row.id, parentSessionId: row.parentId })
-      }
-      return [...result.values()]
-    }
 
     function apiUrl(ctx, method) {
       const sidebar = serviceOf(ctx, 'betterSidebar')
@@ -512,7 +644,7 @@ window.__ModuleLoader__.load({
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload),
-        ...(method === 'state' ? { signal: AbortSignal.timeout(8000) } : {}),
+        ...(method === 'state' || method === 'project' ? { signal: AbortSignal.timeout(8000) } : {}),
       })
       if (response.status === 404 || response.status === 405) throw new Error(t('hostStale'))
       const text = await response.text()
@@ -541,8 +673,7 @@ window.__ModuleLoader__.load({
      * @returns whether the sidebar took the tab.
      */
     async function openThread(ctx, parentSessionId, childSessionId) {
-      // A finished thread may have been auto-archived; the archived-session
-      // gate would refuse its first prompt, so wake it before opening.
+      // A finished thread may have been archived; wake it before opening.
       const workspaceService = serviceOf(ctx, 'uiWorkspace')
       try {
         const archived = serviceOf(ctx, 'workspaces')?.list?.getSnapshot?.()?.archivedSessionIds
@@ -667,6 +798,285 @@ window.__ModuleLoader__.load({
       return id.slice(0, 8)
     }
 
+    // ── authorization entry (W1) ─────────────────────────────────────────
+    // Pure model behind the authorization card. The panel only PREVIEWS an
+    // existing command; the command/run + command/done events remain the one
+    // authority, so nothing in this model (or component state) records a grant.
+
+    const AUTH_REASON_KEYS = {
+      'no-item': 'authReasonNoItem',
+      deferred: 'authReasonDeferred',
+      verified: 'authReasonVerified',
+      blocked: 'authReasonBlocked',
+      'preconditions-unmet': 'authReasonPreconditions',
+      'goal-future': 'authReasonFuture',
+      'goal-out-of-scope': 'authReasonOutOfScope',
+      'not-allowed': 'authReasonNotAllowed',
+    }
+
+    /** Status label per brief status; an unrecognized status shows verbatim. */
+    const ITEM_STATUS_KEYS = {
+      todo: 'authStatusTodo',
+      doing: 'authStatusDoing',
+      done: 'authStatusDone',
+      verified: 'authStatusVerified',
+      blocked: 'authStatusBlocked',
+      deferred: 'authStatusDeferred',
+    }
+
+    /**
+     * Selector text for one work item: `id · status · title`.
+     *
+     * The status is display-only and comes straight from the brief, so a stale
+     * or hand-edited file shows what it declares. The `/guide-mode` command
+     * re-reads and validates the brief; the panel never claims eligibility.
+     */
+    function workItemOptionLabel(item, t) {
+      const id = typeof item?.id === 'string' ? item.id : ''
+      const title = typeof item?.title === 'string' && item.title !== '' ? item.title : id
+      const status = typeof item?.status === 'string' && item.status !== '' ? item.status : 'unknown'
+      const key = ITEM_STATUS_KEYS[status]
+      return `${id} · ${key === undefined ? status : t(key)} · ${title}`
+    }
+
+    /** Work items the panel can safely address (id-bearing objects only). */
+    function projectWorkItems(project) {
+      const items = project?.workItems
+      if (!Array.isArray(items)) return EMPTY_ENTRIES
+      return items.filter(item => item !== null && typeof item === 'object'
+        && typeof item.id === 'string' && item.id !== '')
+    }
+
+    function projectItem(project, id) {
+      if (typeof id !== 'string' || id === '') return undefined
+      return projectWorkItems(project).find(item => item.id === id)
+    }
+
+    /** The selector default: current focus when it resolves, else the first item. */
+    function defaultProjectItemId(project) {
+      const focus = project?.currentFocus
+      if (typeof focus === 'string' && projectItem(project, focus) !== undefined) return focus
+      return projectWorkItems(project)[0]?.id ?? null
+    }
+
+    /**
+     * The exact existing `/guide-mode` line one action sends. discuss/pause
+     * never carry an id; plan/execute require one.
+     */
+    function authorizationLine(mode, id) {
+      if (mode === 'discuss' || mode === 'pause') return `/guide-mode ${mode}`
+      if (mode !== 'plan' && mode !== 'execute') return ''
+      const itemId = typeof id === 'string' ? id.trim() : ''
+      return itemId === '' ? '' : `/guide-mode ${mode} ${itemId}`
+    }
+
+    /**
+     * The four authorization actions for one project/selection.
+     *
+     * `execute` is disabled when the host summary says so and carries the
+     * host's stable reason code; `plan` is disabled only for a deferred item
+     * (the command accepts blocked items for planning). discuss/pause never
+     * need an item and never need confirmation.
+     */
+    function authorizationActions(project, selectedId) {
+      const item = projectItem(project, selectedId)
+      const noItem = item === undefined
+      const deferred = !noItem && item.status === 'deferred'
+      const executeDisabled = noItem || item.executeAllowed !== true
+      return [
+        {
+          action: 'discuss', mode: 'discuss', labelKey: 'authDiscuss',
+          line: authorizationLine('discuss'), confirm: false, disabled: false, reasonCode: null,
+        },
+        {
+          action: 'plan', mode: 'plan', labelKey: 'authPlan',
+          line: noItem ? '' : authorizationLine('plan', item.id),
+          confirm: true, disabled: noItem || deferred,
+          reasonCode: noItem ? 'no-item' : deferred ? 'deferred' : null,
+        },
+        {
+          action: 'execute', mode: 'execute', labelKey: 'authExecute',
+          line: noItem ? '' : authorizationLine('execute', item.id),
+          confirm: true, disabled: executeDisabled,
+          reasonCode: noItem ? 'no-item'
+            : executeDisabled
+              ? (typeof item.executeReason === 'string' && item.executeReason !== '' ? item.executeReason : 'not-allowed')
+              : null,
+        },
+        {
+          action: 'pause', mode: 'pause', labelKey: 'authPause',
+          line: authorizationLine('pause'), confirm: false, disabled: false, reasonCode: null,
+        },
+      ]
+    }
+
+    /** The confirmation card's data model; null when there is nothing to confirm. */
+    function confirmPreview(project, id, mode) {
+      if (mode !== 'plan' && mode !== 'execute') return null
+      const item = projectItem(project, id)
+      if (item === undefined) return null
+      return {
+        mode,
+        id: item.id,
+        title: typeof item.title === 'string' ? item.title : item.id,
+        completionCriteria: typeof item.completionCriteria === 'string' ? item.completionCriteria : '',
+        line: authorizationLine(mode, item.id),
+      }
+    }
+
+    // ── standing delegation entry (W1 UI for W6) ─────────────────────────
+    // Three buttons send the existing `/guide-mode delegate <scope> <id>`
+    // lines. Like the authorization card they only PREVIEW/SEND strings: no
+    // grant, thread id or scope is stored as authority here, the host command
+    // event is the authority. Clicking a delegate button deliberately creates
+    // a NEW guide thread (startGuide) instead of writing into whichever thread
+    // is currently focused.
+
+    /** Standing-delegation scopes the panel offers; the host validates them. */
+    const DELEGATE_SCOPES = ['plan', 'verify', 'execute']
+
+    /** The exact existing `/guide-mode delegate` line one button sends. */
+    function delegateCommand(scope, id) {
+      if (!DELEGATE_SCOPES.includes(scope)) return ''
+      const itemId = typeof id === 'string' ? id.trim() : ''
+      return itemId === '' ? '' : `/guide-mode delegate ${scope} ${itemId}`
+    }
+
+    /**
+     * The three delegate actions for one project/selection. All three require
+     * an item and are disabled only for that or while busy; eligibility
+     * (deferred/blocked/verified, scope) is re-checked by the host command, not
+     * claimed here. `execute` carries `confirm: true` because it may modify
+     * code; plan/verify start a thread immediately.
+     */
+    function delegateActions(project, selectedId) {
+      const item = projectItem(project, selectedId)
+      const noItem = item === undefined
+      const verified = !noItem && item.status === 'verified'
+      const deferred = !noItem && item.status === 'deferred'
+      return DELEGATE_SCOPES.map((scope) => {
+        const reasonCode = noItem ? 'no-item'
+          : verified ? 'verified'
+            : deferred ? 'deferred' : null
+        return {
+          action: `delegate-${scope}`,
+          scope,
+          id: noItem ? '' : item.id,
+          labelKey: scope === 'plan' ? 'authDelegatePlan'
+            : scope === 'verify' ? 'authDelegateVerify' : 'authDelegateExecute',
+          line: noItem ? '' : delegateCommand(scope, item.id),
+          confirm: scope === 'execute',
+          disabled: reasonCode !== null,
+          reasonCode,
+        }
+      })
+    }
+
+    /** Inline confirmation model for a delegate action; null when absent. */
+    function delegatePreview(project, id, scope) {
+      if (!DELEGATE_SCOPES.includes(scope)) return null
+      const item = projectItem(project, id)
+      if (item === undefined) return null
+      return {
+        scope,
+        id: item.id,
+        title: typeof item.title === 'string' ? item.title : item.id,
+        line: delegateCommand(scope, item.id),
+      }
+    }
+
+    /**
+     * The per-main-session uniqueness rule: one visible thread per
+     * (scope, item) command.
+     *
+     * This is a UI-level rule over the labels this parent already publishes
+     * (local records + subagent catalog); it is NOT a registry, not global and
+     * not authority. It only avoids minting a second conversation for the same
+     * command; the host command still decides whether the delegation is
+     * created or refused. Labels are truncated by the host, so a very long
+     * item id may go unfound and a duplicate can still be created.
+     */
+    function findDelegateThread(threads, scope, id) {
+      if (!DELEGATE_SCOPES.includes(scope)) return undefined
+      const itemId = typeof id === 'string' ? id.trim() : ''
+      if (itemId === '') return undefined
+      const token = `delegate ${scope} ${itemId}`
+      for (const thread of Array.isArray(threads) ? threads : EMPTY_ENTRIES) {
+        const label = typeof thread?.label === 'string' ? thread.label : ''
+        const index = label.indexOf(token)
+        if (index === -1) continue
+        // Exact token only: `delegate plan W1` must not match `W10`.
+        const next = label.slice(index + token.length, index + token.length + 1)
+        if (next === '' || /\s/u.test(next)) return thread
+      }
+      return undefined
+    }
+
+    /** Localize one host reason code; unknown codes degrade to the generic line. */
+    function authReasonText(code, t) {
+      if (code === null || code === undefined || code === '') return ''
+      return t(AUTH_REASON_KEYS[code] ?? AUTH_REASON_KEYS['not-allowed'])
+    }
+
+    /** Format acceptance criteria for the panel editor. */
+    function acceptanceLinesFor(item) {
+      const rows = Array.isArray(item?.acceptanceCriteria) ? item.acceptanceCriteria : []
+      return rows.map(criterion => {
+        if (criterion?.check?.kind === 'node-test') return `node-test ${criterion.check.path ?? ''}`.trim()
+        if (criterion?.check?.kind === 'npm-test') return `npm-test ${criterion.check.script ?? ''}`.trim()
+        return `user ${criterion?.text ?? ''}`.trim()
+      }).join('\n')
+    }
+
+    /** Convert the editor's line format into schema criteria; no IO. */
+    function criteriaFromLines(text, original = []) {
+      const rows = String(text ?? '').split(/\r?\n/u).map(line => line.trim()).filter(Boolean)
+      const max = original.reduce((value, criterion) => {
+        const number = /^C(\d+)$/u.exec(criterion?.id ?? '')
+        return number === null ? value : Math.max(value, Number(number[1]))
+      }, 0)
+      return rows.map((line, index) => {
+        const previous = original[index]
+        const id = previous?.id ?? `C${max + index + 1}`
+        const node = /^node-test\s+(.+)$/u.exec(line)
+        if (node !== null) return { id, text: previous?.method === 'test' ? previous.text : `运行 ${node[1]}`, method: 'test', required: previous?.required !== false, check: { kind: 'node-test', path: node[1] } }
+        const npm = /^npm-test\s+(.+)$/u.exec(line)
+        if (npm !== null) return { id, text: previous?.method === 'test' ? previous.text : `运行 npm ${npm[1]}`, method: 'test', required: previous?.required !== false, check: { kind: 'npm-test', script: npm[1] } }
+        return { id, text: line.replace(/^user\s+/u, ''), method: 'user', required: previous?.required !== false }
+      })
+    }
+
+    /** Build one editor payload from the panel form; validation stays local. */
+    function editorPayload(editor, t) {
+      if (editor === null) return null
+      const title = String(editor.title ?? '').trim()
+      if (title === '') throw new Error(t('itemNeedTitle'))
+      const completion = String(editor.completion ?? '').trim()
+      const original = Array.isArray(editor.originalAcceptance) ? editor.originalAcceptance : []
+      const acceptanceText = String(editor.acceptance ?? '')
+      const acceptanceCriteria = editor.mode === 'edit' && acceptanceText === editor.acceptanceOriginalText
+        ? original
+        : criteriaFromLines(acceptanceText, original)
+      const item = {
+        title,
+        why: String(editor.why ?? '').trim() || '用户通过面板编辑工作项',
+        acceptanceCriteria,
+      }
+      // revise_work_item rejects an empty completionCriteria; omitting it
+      // preserves the existing value (and lets title-only edits work).
+      if (completion !== '') item.completionCriteria = completion
+      else if (editor.mode === 'add') item.completionCriteria = ''
+      if (editor.mode === 'edit') item.id = editor.id
+      return { op: editor.mode, item }
+    }
+
+    /** One-line note for a project probe that returned an error code. */
+    function projectErrorNote(error, t) {
+      if (error === 'GUIDE_STATE_TOO_LARGE') return t('projectTooLarge')
+      if (error === 'GUIDE_STATE_UNREADABLE') return t('projectUnreadable')
+      return t('projectInvalid')
+    }
+
     /** This session's guide threads: local records + catalog + summary fallback. */
     function threadsOf(records, list, sessionId) {
       const byId = new Map()
@@ -744,7 +1154,7 @@ window.__ModuleLoader__.load({
     }
 
     // ── panel ────────────────────────────────────────────────────────────
-    function GuidePanel({ ctx, sessionId: seatSessionId, scope }) {
+    function GuidePanel({ ctx, sessionId: seatSessionId, scope, initialProject, initialQuestion, initialProposal, initialDelegateConfirm }) {
       const t = ctx.locale.bind(NS)
       // Native right-sidebar tab bodies receive the seat session as a standard
       // prop; `scope` stays supported for the old better-sidebar mount.
@@ -754,6 +1164,7 @@ window.__ModuleLoader__.load({
       const inputRef = React.useRef(null)
       const draftRef = React.useRef('')
       const debugRef = React.useRef(null)
+      const wizardGoalRef = React.useRef(null)
       const [busy, setBusy] = React.useState(null)
       const [note, setNote] = React.useState('')
       const [hostReady, setHostReady] = React.useState(null)
@@ -765,6 +1176,27 @@ window.__ModuleLoader__.load({
       const [shieldNote, setShieldNote] = React.useState('')
       const [modelNote, setModelNote] = React.useState('')
       const [sidebarNote, setSidebarNote] = React.useState('')
+      // W1 authorization entry: the project summary comes from the read-only
+      // host probe. `initialProject` is the render-test seed (production
+      // omits it and the mount effect fetches); no UI state below ever claims
+      // a grant succeeded — only the command event can say that.
+      const [project, setProject] = React.useState(initialProject ?? null)
+      const [question, setQuestion] = React.useState(initialQuestion ?? null)
+      const [runtimes, setRuntimes] = React.useState({})
+      const [proposal, setProposal] = React.useState(initialProposal ?? null)
+      const [dismissedProposalId, setDismissedProposalId] = React.useState(null)
+      const askInputRef = React.useRef(null)
+      const [selectedItemId, setSelectedItemId] = React.useState(null)
+      const [confirm, setConfirm] = React.useState(null)
+      // W1 delegate: the only UI state is the inline execute-scope
+      // confirmation. It holds `{ scope, id }` for display, never a grant;
+      // only the host command event can establish or revoke a delegation.
+      // `initialDelegateConfirm` is the render-test seed (production omits it).
+      const [delegateConfirm, setDelegateConfirm] = React.useState(initialDelegateConfirm ?? null)
+      // W2 editor is a local draft. The project is written only by the
+      // `item apply` user command below; this state is never an authority.
+      const [itemEditor, setItemEditor] = React.useState(null)
+      const [itemPreview, setItemPreview] = React.useState(null)
       const [records, setRecords] = React.useState(loadRecords)
       const [, setLegacyRevision] = React.useState(0)
       const [legacyNote, setLegacyNote] = React.useState('')
@@ -779,6 +1211,22 @@ window.__ModuleLoader__.load({
         setLegacyRevision(value => value + 1)
       }
 
+      // Read-only project probe: the first-run wizard and the authorization
+      // card both depend on it. A host that has not loaded the project route
+      // yet (or is still rebuilding) must not break the rest of the panel.
+      const refreshProject = async () => {
+        if (typeof sessionId !== 'string' || sessionId === '') return
+        try {
+          const value = await callHost(ctx, 'project', { sessionId }, t)
+          setProject(value !== null && typeof value === 'object' ? value : null)
+        } catch {
+          // Tolerate a stale host half; the hostStale banner already covers it.
+        }
+      }
+
+      React.useEffect(() => {
+        void refreshProject()
+      }, [sessionId])
 
       // Probe the host half once per mount. A stale bundle answers the SPA
       // fallback (405 for any non-GET), so the banner names the real fix
@@ -892,9 +1340,83 @@ window.__ModuleLoader__.load({
 
       const threads = React.useMemo(() => threadsOf(records, list, sessionId), [records, list, sessionId])
 
-      // Auto-archived threads are the normal resting state now, so the list
-      // always shows them; sleeping rows carry their own tag and "唤醒" action.
+      // Sleeping threads stay visible; each row carries its own tag and wake action.
       const visibleThreads = threads
+
+      const threadIdKey = visibleThreads.map(thread => thread.id).join(',')
+
+      // W7: read-only runtime/status probe for the thread cards. It is separate
+      // from the question probe because the card needs the level even when no
+      // question is pending.
+      React.useEffect(() => {
+        if (threadIdKey === '') { setRuntimes({}); return undefined }
+        let cancelled = false
+        const childIds = threadIdKey.split(',')
+        const load = async () => {
+          try {
+            const value = await callHost(ctx, 'runtime', { sessionId, childIds }, t)
+            if (!cancelled) setRuntimes(value?.runtimes ?? {})
+          } catch {}
+        }
+        void load()
+        const timer = setInterval(() => { void load() }, 2500)
+        return () => {
+          cancelled = true
+          clearInterval(timer)
+        }
+      }, [sessionId, threadIdKey])
+
+      // W5-ASK: the guide model may be parked on a question. Poll even when no
+      // thread is visible: a cold-started or restored child may be missing from
+      // the list, while the host can still resolve the parent-scoped question.
+      React.useEffect(() => {
+        let cancelled = false
+        const childIds = threadIdKey === '' ? [] : threadIdKey.split(',')
+        const load = async () => {
+          try {
+            const value = await callHost(ctx, 'question', { sessionId, childIds }, t)
+            if (!cancelled) setQuestion(value?.question ?? null)
+          } catch {
+            // A stale host half must not break the rest of the panel.
+          }
+        }
+        void load()
+        const timer = typeof window !== 'undefined' && typeof window.setInterval === 'function'
+          ? window.setInterval(() => { void load() }, 1000)
+          : null
+        return () => {
+          cancelled = true
+          if (timer !== null && typeof window.clearInterval === 'function') window.clearInterval(timer)
+        }
+      }, [sessionId, threadIdKey])
+
+      // W5-PROPOSE: recommendations change rarely, so this poll is slower than
+      // the question card. A proposal is display data; sending it still goes
+      // through sendGuideLine() and the real command event.
+      React.useEffect(() => {
+        if (threadIdKey === '') {
+          setProposal(null)
+          return undefined
+        }
+        let cancelled = false
+        const childIds = threadIdKey.split(',')
+        const load = async () => {
+          try {
+            const value = await callHost(ctx, 'proposal', { sessionId, childIds }, t)
+            if (!cancelled) setProposal(value?.proposal ?? null)
+          } catch {
+            // Optional surface: a stale host half must not break the panel.
+          }
+        }
+        void load()
+        const timer = typeof window !== 'undefined' && typeof window.setInterval === 'function'
+          ? window.setInterval(() => { void load() }, 5000)
+          : null
+        return () => {
+          cancelled = true
+          if (timer !== null && typeof window.clearInterval === 'function') window.clearInterval(timer)
+        }
+      }, [sessionId, threadIdKey])
 
       const flash = (text) => {
         setNote(text)
@@ -906,6 +1428,26 @@ window.__ModuleLoader__.load({
         setCapNote('')
         setPanelSupported(null)
         setStateAttempt((value) => value + 1)
+      }
+
+      /**
+       * Create one guide thread through the ONLY creator route and remember
+       * it locally. Shared by the question field, the wizard and the
+       * command-as-first-line fallback; it never claims a command result.
+       */
+      const startGuide = async (question) => {
+        const value = await callHost(ctx, 'start', { sessionId, question }, t)
+        const childId = value && value.childId
+        if (typeof childId !== 'string' || childId === '') throw new Error(t('failed'))
+        setRecords((current) => ({
+          ...current,
+          [childId]: {
+            label: typeof value.label === 'string' ? value.label : `${LABEL_PREFIX}${question}`,
+            createdAt: Date.now(),
+            parentSessionId: sessionId,
+          },
+        }))
+        return { value, childId }
       }
 
       const start = async () => {
@@ -924,22 +1466,16 @@ window.__ModuleLoader__.load({
         setBusy('start')
         setNote('')
         try {
-          const value = await callHost(ctx, 'start', { sessionId, question: text }, t)
-          const childId = value && value.childId
-          if (typeof childId !== 'string' || childId === '') throw new Error(t('failed'))
-          setRecords((current) => ({
-            ...current,
-            [childId]: {
-              label: typeof value.label === 'string' ? value.label : `${LABEL_PREFIX}${text}`,
-              createdAt: Date.now(),
-              parentSessionId: sessionId,
-            },
-          }))
+          const { value, childId } = await startGuide(text)
           draftRef.current = ''
           saveDraft(sessionId, '')
           if (inputRef.current !== null) inputRef.current.value = ''
+          // Non-blocking: a slow probe must never delay opening the new
+          // thread; the card updates when the read lands.
+          void refreshProject()
           const inSidebar = await openThread(ctx, sessionId, childId)
           if (!inSidebar) setNote(t('noThreadsSurface'))
+          if (typeof value?.remainderError === 'string' && value.remainderError !== '') setNote(value.remainderError)
         } catch (error) {
           setNote(String(error && error.message ? error.message : error))
         } finally {
@@ -960,6 +1496,7 @@ window.__ModuleLoader__.load({
         try {
           await workspace.archiveSession(thread.id, { stopActivity: true })
           closeThreadTab(ctx, sessionId, thread.id)
+          void refreshProject()
           flash(t('archivedDone'))
         } catch (error) {
           setNote(String(error && error.message ? error.message : error))
@@ -1019,23 +1556,708 @@ window.__ModuleLoader__.load({
         }
       }
 
+      // ── W1: authorization entry + first-run wizard ──────────────────────
+      // The card only previews/sends the EXISTING /guide-mode lines. Nothing
+      // below stores a grant: the command event is the authority, and the
+      // note shows the backend's own text.
+      const projectItems = projectWorkItems(project)
+      const selectedId = projectItem(project, selectedItemId) !== undefined
+        ? selectedItemId
+        : defaultProjectItemId(project)
+
+      const openItemEditor = (mode) => {
+        if (panelSupported !== true) { setNote(t('compatibilityUnavailable')); return }
+        setNote('')
+        setItemPreview(null)
+        if (mode === 'edit') {
+          const item = projectItem(project, selectedId)
+          if (item === undefined) { setNote(t('itemNoItem')); return }
+          setItemEditor({
+            mode: 'edit', id: item.id, title: item.title, why: item.why ?? '',
+            completion: item.completionCriteria ?? '', acceptance: acceptanceLinesFor(item),
+            originalAcceptance: Array.isArray(item.acceptanceCriteria) ? item.acceptanceCriteria : [],
+            acceptanceOriginalText: acceptanceLinesFor(item),
+          })
+          return
+        }
+        setItemEditor({ mode: 'add', id: null, title: '', why: '', completion: '', acceptance: '' })
+      }
+
+      const changeEditor = (field, value) => {
+        setItemEditor(current => current === null ? current : { ...current, [field]: value })
+        setItemPreview(null)
+      }
+
+      const previewItem = async () => {
+        try {
+          const payload = editorPayload(itemEditor, t)
+          if (payload === null) return
+          const line = `/guide-mode item propose ${JSON.stringify({
+            ...payload, expectedVersion: Number.isSafeInteger(project?.version) ? project.version : undefined,
+          })}`
+          if (line.length > 4 * 1024) { setNote(t('itemTooLong')); return }
+          const outcome = await sendGuideLine(line)
+          if (outcome?.ok !== true) {
+            if (typeof outcome?.text === 'string' && outcome.text !== '') setNote(outcome.text)
+            return
+          }
+          const match = /已生成工作项预览 ([0-9a-f-]{36})/u.exec(outcome.text ?? '')
+          setItemPreview({ ...payload, proposalId: match?.[1] ?? null })
+          setNote(t('itemProposal'))
+        } catch (error) {
+          setNote(String(error && error.message ? error.message : error))
+        }
+      }
+
+      const applyItem = async () => {
+        if (busy !== null || itemPreview === null || itemEditor === null) return
+        const body = itemPreview.proposalId
+          ? { proposalId: itemPreview.proposalId }
+          : { ...itemPreview, expectedVersion: Number.isSafeInteger(project?.version) ? project.version : undefined }
+        const line = `/guide-mode item apply ${JSON.stringify(body)}`
+        if (line.length > 4 * 1024) { setNote(t('itemTooLong')); return }
+        setBusy('item')
+        try {
+          const outcome = await sendGuideLine(line)
+          if (outcome?.ok !== true) {
+            if (typeof outcome?.text === 'string' && outcome.text !== '') setNote(outcome.text)
+            return
+          }
+          setItemEditor(null)
+          setItemPreview(null)
+          await refreshProject()
+          flash(t('itemSaved'))
+        } catch (error) {
+          setNote(String(error && error.message ? error.message : error))
+        } finally {
+          setBusy(null)
+        }
+      }
+      const actions = authorizationActions(project, selectedId)
+      const delegations = delegateActions(project, selectedId)
+      const executeAction = actions.find(action => action.action === 'execute')
+      const executeReason = authReasonText(executeAction?.reasonCode, t)
+      const delegateModel = delegateConfirm === null
+        ? null
+        : delegatePreview(project, delegateConfirm.id, delegateConfirm.scope)
+      const projectNote = project !== null && typeof project.error === 'string' && project.error !== ''
+        ? projectErrorNote(project.error, t)
+        : ''
+
+      /** The newest non-archived thread of this session, or undefined. */
+      const newestThread = () => visibleThreads.find(thread => !archived.has(thread.id))
+
+      /**
+       * Deliver one existing command line. The newest non-archived thread of
+       * this session receives it through the scoped command route; with no
+       * thread, `/start` makes the command the first prompt line — the same
+       * existing path the start field uses. Backend text/error is surfaced
+       * verbatim; success is never inferred client-side.
+       */
+      const sendGuideLine = async (line, targetChildId) => {
+        if (panelSupported !== true) { setNote(t('compatibilityUnavailable')); return { ok: false, text: t('compatibilityUnavailable') } }
+        if (busy !== null || typeof line !== 'string' || line === '') return { ok: false, text: '' }
+        const thread = typeof targetChildId === 'string' && targetChildId !== ''
+          ? (visibleThreads.find(item => item.id === targetChildId) ?? { id: targetChildId })
+          : newestThread()
+        setBusy('command')
+        setNote('')
+        let outcome = { ok: false, kind: null, text: '', childId: null }
+        try {
+          let childId
+          let notice = ''
+          let kind = null
+          if (thread !== undefined) {
+            const value = await callHost(ctx, 'command', { sessionId, childId: thread.id, line }, t)
+            childId = thread.id
+            kind = typeof value?.kind === 'string' ? value.kind : null
+            if (typeof value?.text === 'string' && value.text !== '') notice = value.text
+            else if (value?.kind === 'queued') notice = t('authQueued')
+            outcome = { ok: kind !== 'error', kind, text: notice, childId }
+          } else {
+            const started = await startGuide(line)
+            childId = started.childId
+            if (typeof started.value?.remainderError === 'string' && started.value.remainderError !== '') {
+              notice = started.value.remainderError
+            }
+            outcome = { ok: notice === '', kind: null, text: notice, childId }
+          }
+          // Non-blocking: the command already returned; the panel refreshes
+          // the brief without delaying the thread it is about to open.
+          void refreshProject()
+          const inSidebar = await openThread(ctx, sessionId, childId)
+          if (notice !== '') setNote(notice)
+          else if (!inSidebar) setNote(t('noThreadsSurface'))
+        } catch (error) {
+          const message = String(error && error.message ? error.message : error)
+          setNote(message)
+          outcome = { ok: false, kind: 'error', text: message, childId: null }
+        } finally {
+          setBusy(null)
+        }
+        return outcome
+      }
+
+      /**
+       * Open the standing-delegation thread of this main session, or create a
+       * new guide thread seeded with the command.
+       *
+       * Uniqueness is a UI-level, per-parent rule (`findDelegateThread`): it
+       * scans only the labels this parent already publishes, so another panel
+       * or a longer truncated id is invisible to it. It exists to avoid a
+       * second conversation for the same command, NOT as an authority or a
+       * global registry — the host command event still decides whether the
+       * delegation is created or refused.
+       */
+      const startDelegation = async (scope, itemId) => {
+        if (panelSupported !== true) { setNote(t('compatibilityUnavailable')); return }
+        if (busy !== null) return
+        const line = delegateCommand(scope, itemId)
+        if (line === '') { setNote(t('authReasonNoItem')); return }
+        setBusy(`delegate:${scope}`)
+        setNote('')
+        try {
+          const existing = findDelegateThread(visibleThreads.filter(thread => !archived.has(thread.id)), scope, itemId)
+          if (existing !== undefined) {
+            const inSidebar = await openThread(ctx, sessionId, existing.id)
+            if (!inSidebar) setNote(t('noThreadsSurface'))
+            else flash(t('authDelegateExisting'))
+            return
+          }
+          // The ONLY creator path: the command is the new thread's first
+          // prompt, so the host executes it instead of sending to the
+          // currently focused thread.
+          const started = await startGuide(line)
+          let notice = ''
+          if (typeof started.value?.remainderError === 'string' && started.value.remainderError !== '') {
+            notice = started.value.remainderError
+          }
+          // Non-blocking: the command already returned; refresh the summary
+          // without delaying the thread it is about to open.
+          void refreshProject()
+          const inSidebar = await openThread(ctx, sessionId, started.childId)
+          if (notice !== '') setNote(notice)
+          else if (!inSidebar) setNote(t('noThreadsSurface'))
+        } catch (error) {
+          setNote(String(error && error.message ? error.message : error))
+        } finally {
+          setBusy(null)
+        }
+      }
+
+      /**
+       * Delegate click: plan/verify start a thread at once; execute first opens
+       * the inline confirmation because it may modify code. Neither branch
+       * stores a grant — only the command event can do that.
+       */
+      const chooseDelegation = (delegation) => {
+        if (delegation.disabled || busy !== null) return
+        if (typeof delegation.line !== 'string' || delegation.line === '') {
+          setNote(authReasonText(delegation.reasonCode, t))
+          return
+        }
+        setConfirm(null)
+        if (delegation.confirm === true) {
+          setDelegateConfirm({ scope: delegation.scope, id: delegation.id })
+          return
+        }
+        setDelegateConfirm(null)
+        void startDelegation(delegation.scope, delegation.id)
+      }
+
+      /** The inline execute confirmation was accepted. */
+      const sendDelegationConfirmed = () => {
+        if (delegateModel === null) { setDelegateConfirm(null); return }
+        const { scope, id } = delegateModel
+        setDelegateConfirm(null)
+        void startDelegation(scope, id)
+      }
+
+      const wizardGoal = () => {
+        const field = wizardGoalRef.current
+        return field !== null && typeof field.value === 'string' ? field.value.trim() : ''
+      }
+
+      /** One-click first-run brief: the existing `/guide-mode setup <goal>` start. */
+      const createBrief = async () => {
+        if (panelSupported !== true) { setNote(t('compatibilityUnavailable')); return }
+        if (busy !== null) return
+        const goal = wizardGoal()
+        if (goal === '') { setNote(t('wizardNeedGoal')); return }
+        setBusy('wizard')
+        setNote('')
+        try {
+          const started = await startGuide(`/guide-mode setup ${goal}`)
+          let notice = ''
+          if (typeof started.value?.remainderError === 'string' && started.value.remainderError !== '') {
+            notice = started.value.remainderError
+          }
+          void refreshProject()
+          const inSidebar = await openThread(ctx, sessionId, started.childId)
+          if (notice !== '') setNote(notice)
+          else if (!inSidebar) setNote(t('noThreadsSurface'))
+        } catch (error) {
+          setNote(String(error && error.message ? error.message : error))
+        } finally {
+          setBusy(null)
+        }
+      }
+
+      /** First-run "先讨论": a normal question in a new guide thread. */
+      const discussFirst = async () => {
+        if (panelSupported !== true) { setNote(t('compatibilityUnavailable')); return }
+        if (busy !== null) return
+        const goal = wizardGoal()
+        if (goal === '') { setNote(t('wizardNeedGoal')); return }
+        setBusy('wizard')
+        setNote('')
+        try {
+          const { childId } = await startGuide(goal)
+          void refreshProject()
+          const inSidebar = await openThread(ctx, sessionId, childId)
+          if (!inSidebar) setNote(t('noThreadsSurface'))
+        } catch (error) {
+          setNote(String(error && error.message ? error.message : error))
+        } finally {
+          setBusy(null)
+        }
+      }
+
+      const selectItem = (event) => {
+        setSelectedItemId(event.target.value)
+        setConfirm(null)
+        setDelegateConfirm(null)
+      }
+
+      /**
+       * discuss/pause send immediately; plan/execute only open the
+       * confirmation card, the one new UI gate. The command stays the
+       * authority — clicking a button never records a grant.
+       */
+      const chooseAction = (action) => {
+        if (action.disabled || busy !== null) return
+        setDelegateConfirm(null)
+        if (action.confirm !== true) {
+          setConfirm(null)
+          void sendGuideLine(action.line)
+          return
+        }
+        if (typeof action.line !== 'string' || action.line === '') {
+          setNote(authReasonText(action.reasonCode, t))
+          return
+        }
+        setConfirm({ mode: action.mode, id: selectedId })
+      }
+
+      const confirmModel = confirm === null ? null : confirmPreview(project, confirm.id, confirm.mode)
+      const sendConfirmed = () => {
+        if (confirmModel === null) { setConfirm(null); return }
+        const line = confirmModel.line
+        setConfirm(null)
+        void sendGuideLine(line)
+      }
+
+      const answerQuestion = async (choiceId, customText, action = 'answer') => {
+        if (question === null || busy !== null) return
+        setBusy('ask')
+        setNote('')
+        try {
+          const value = await callHost(ctx, 'answer', {
+            sessionId,
+            childId: question.childId,
+            questionId: question.questionId,
+            action,
+            choiceId: choiceId ?? null,
+            customText: customText ?? null,
+          }, t)
+          if (value?.ok !== true) {
+            setNote(value?.code === 'GUIDE_ASK_STALE' ? t('askStale') : t('askUnavailable'))
+          }
+          setQuestion(null)
+          if (askInputRef.current !== null) askInputRef.current.value = ''
+        } catch (error) {
+          setNote(String(error && error.message ? error.message : error))
+        } finally {
+          setBusy(null)
+        }
+      }
+
+      const questionCard = question === null ? null : h(
+        'div',
+        { style: row, 'data-guide-question': true },
+        h('div', { style: sectionTitle }, t('askTitle')),
+        h('p', { style: hint }, question.question),
+        h(
+          'div',
+          { style: rowActions },
+          (Array.isArray(question.options) ? question.options : []).map(option => h(
+            'button',
+            {
+              key: option.id,
+              type: 'button',
+              style: secondary,
+              disabled: busy !== null,
+              onClick: () => void answerQuestion(option.id, null),
+              'data-guide-ask-option': option.id,
+            },
+            option.description ? `${option.label} — ${option.description}` : option.label,
+          )),
+        ),
+        question.allowCustom === true
+          ? h(
+            'div',
+            null,
+            h('textarea', {
+              ref: askInputRef,
+              style: textarea,
+              defaultValue: '',
+              placeholder: question.customLabel || t('askCustomPlaceholder'),
+              spellCheck: false,
+            }),
+            h('button', {
+              type: 'button',
+              style: secondary,
+              disabled: busy !== null,
+              onClick: () => {
+                const text = askInputRef.current !== null && typeof askInputRef.current.value === 'string'
+                  ? askInputRef.current.value.trim()
+                  : ''
+                if (text !== '') void answerQuestion(null, text)
+              },
+            }, t('askSubmit')),
+          )
+          : null,
+        h('p', { style: hint }, t('askHint')),
+        h(
+          'div',
+          { style: rowActions },
+          h('button', {
+            type: 'button',
+            style: secondary,
+            disabled: busy !== null,
+            'data-guide-ask-action': question.kind === 'checkpoint' ? 'pause' : 'skip',
+            onClick: () => void answerQuestion(null, null, question.kind === 'checkpoint' ? 'pause' : 'skip'),
+          }, question.kind === 'checkpoint' ? t('authPauseExplain') : t('authSkipQuestion')),
+        ),
+      )
+
+      const proposalLine = proposal === null ? ''
+        : `${authorizationLine(proposal.action, proposal.workItemId)}${typeof proposal.task === 'string' && proposal.task !== '' ? ` ${proposal.task}` : ''}`
+      const proposalActionLabel = proposal === null ? ''
+        : proposal.action === 'execute' ? t('authExecute') : proposal.action === 'plan' ? t('authPlan') : t('authDiscuss')
+      const proposalCard = proposal === null || proposal.id === dismissedProposalId ? null : h(
+        'div',
+        { style: row, 'data-guide-proposal': true },
+        h('div', { style: sectionTitle }, t('proposeTitle')),
+        h('p', { style: hint }, `${proposalActionLabel} ${proposal.workItemId} — ${proposal.reason}`),
+        h('code', { style: { fontSize: 11, wordBreak: 'break-all' } }, proposalLine),
+        h(
+          'div',
+          { style: rowActions },
+          h('button', {
+            type: 'button',
+            style: secondary,
+            disabled: busy !== null || proposalLine === '',
+            onClick: () => {
+              setDismissedProposalId(proposal.id)
+              void sendGuideLine(proposalLine, proposal.childId)
+            },
+          }, t('proposeSend')),
+          h('button', {
+            type: 'button',
+            style: secondary,
+            disabled: busy !== null,
+            onClick: () => setDismissedProposalId(proposal.id),
+          }, t('proposeIgnore')),
+        ),
+        h('p', { style: hint }, t('proposeHint')),
+      )
+
+      const wizardCard = project !== null && project.exists === false
+        ? h(
+          'div',
+          { style: row, 'data-guide-wizard': true },
+          h('div', { style: sectionTitle }, t('wizardTitle')),
+          h('p', { style: hint }, t('wizardIntro')),
+          h('p', { style: fieldLabel }, t('wizardGoalLabel')),
+          h('textarea', {
+            ref: wizardGoalRef,
+            style: textarea,
+            defaultValue: '',
+            placeholder: t('wizardGoalPlaceholder'),
+            spellCheck: false,
+            'data-guide-wizard-goal': true,
+          }),
+          h(
+            'div',
+            { style: rowActions },
+            h('button', {
+              type: 'button',
+              style: busy === 'wizard' ? { ...primary, opacity: 0.6, cursor: 'default' } : primary,
+              onClick: () => void createBrief(),
+              disabled: busy !== null || panelSupported !== true,
+              'data-guide-wizard-create': true,
+            }, busy === 'wizard' ? t('wizardCreating') : t('wizardCreate')),
+            h('button', {
+              type: 'button',
+              style: secondary,
+              onClick: () => void discussFirst(),
+              disabled: busy !== null || panelSupported !== true,
+              'data-guide-wizard-discuss': true,
+            }, t('wizardDiscuss')),
+          ),
+          h('p', { style: hint }, t('wizardHint')),
+        )
+        : null
+
+      const authorizationCard = project !== null && project.exists === true && projectNote === ''
+        ? h(
+          'div',
+          { style: row, 'data-guide-auth': true },
+          h('div', { style: sectionTitle }, t('authTitle')),
+          h('p', { style: hint }, t('authIntro')),
+          Number.isSafeInteger(project.version)
+            ? h('p', { style: hint, 'data-guide-brief-version': true }, `${t('authVersion')} v${project.version}`)
+            : null,
+          h('p', { style: fieldLabel }, t('authSelectLabel')),
+          projectItems.length === 0
+            ? h('p', { style: empty }, t('authNoItems'))
+            : h(
+              'select',
+              {
+                style: { ...textarea, minHeight: 0, padding: '4px 8px' },
+                value: selectedId ?? '',
+                onChange: selectItem,
+                'data-guide-item-select': true,
+              },
+              projectItems.map(item => h(
+                'option',
+                { key: item.id, value: item.id },
+                workItemOptionLabel(item, t),
+              )),
+            ),
+          h('p', { style: hint, 'data-guide-auth-hint': true }, t('authSummaryHint')),
+          h(
+            'div',
+            { style: rowActions },
+            actions.map(action => h(
+              'button',
+              {
+                key: action.action,
+                type: 'button',
+                style: secondary,
+                onClick: () => chooseAction(action),
+                disabled: action.disabled || busy !== null,
+                'data-guide-action': action.action,
+              },
+              t(action.labelKey),
+            )),
+          ),
+          h(
+            'div',
+            { style: rowActions, 'data-guide-item-editor-entry': true },
+            h('button', {
+              type: 'button', style: secondary, disabled: busy !== null || panelSupported !== true,
+              onClick: () => openItemEditor('add'), 'data-guide-item-new': true,
+            }, t('itemNew')),
+            h('button', {
+              type: 'button', style: secondary, disabled: busy !== null || panelSupported !== true || selectedId === null,
+              onClick: () => openItemEditor('edit'), 'data-guide-item-edit': true,
+            }, t('itemEdit')),
+          ),
+          itemEditor === null
+            ? null
+            : h(
+              'div',
+              { style: { ...row, gap: 6 }, 'data-guide-item-editor': itemEditor.mode },
+              h('div', { style: sectionTitle }, itemEditor.mode === 'edit' ? t('itemEditTitle') : t('itemNewTitle')),
+              h('p', { style: fieldLabel }, t('itemTitle')),
+              h('input', {
+                style: { ...textarea, minHeight: 0, padding: '4px 8px' },
+                value: itemEditor.title,
+                onChange: event => changeEditor('title', event.target.value),
+                'data-guide-item-title': true,
+              }),
+              h('p', { style: fieldLabel }, t('itemWhy')),
+              h('textarea', {
+                style: { ...textarea, minHeight: 54 },
+                value: itemEditor.why,
+                onChange: event => changeEditor('why', event.target.value),
+                'data-guide-item-why': true,
+              }),
+              h('p', { style: fieldLabel }, t('itemCompletion')),
+              h('textarea', {
+                style: { ...textarea, minHeight: 54 },
+                value: itemEditor.completion,
+                onChange: event => changeEditor('completion', event.target.value),
+                'data-guide-item-completion': true,
+              }),
+              h('p', { style: fieldLabel }, t('itemAcceptance')),
+              h('textarea', {
+                style: { ...textarea, minHeight: 72 },
+                value: itemEditor.acceptance,
+                placeholder: t('itemAcceptanceHint'),
+                onChange: event => changeEditor('acceptance', event.target.value),
+                'data-guide-item-acceptance': true,
+              }),
+              h('p', { style: hint }, t('itemAcceptanceHint')),
+              itemEditor.mode === 'edit' ? h('p', { role: 'status', style: warn }, t('itemInvalidation')) : null,
+              itemPreview === null
+                ? h('div', { style: rowActions },
+                  h('button', {
+                    type: 'button', style: primary, disabled: busy !== null || panelSupported !== true,
+                    onClick: previewItem, 'data-guide-item-preview': true,
+                  }, t('itemPreview')),
+                  h('button', {
+                    type: 'button', style: secondary, disabled: busy !== null || panelSupported !== true,
+                    onClick: () => { setItemEditor(null); setItemPreview(null) },
+                  }, t('itemCancel')),
+                )
+                : h('div', { style: { ...row, gap: 6 }, 'data-guide-item-confirm': true },
+                  h('p', { style: hint }, `${t('itemProposal')} ${itemPreview.op} ${itemPreview.item.title}`),
+                  itemEditor.mode === 'edit' ? h('p', { role: 'status', style: warn }, t('itemInvalidation')) : null,
+                  h('div', { style: rowActions },
+                    h('button', {
+                      type: 'button', style: primary, disabled: busy !== null || panelSupported !== true,
+                      onClick: applyItem, 'data-guide-item-apply': true,
+                    }, t('itemConfirm')),
+                    h('button', {
+                      type: 'button', style: secondary, disabled: busy !== null || panelSupported !== true,
+                      onClick: () => { setItemPreview(null); setItemEditor(null) },
+                    }, t('itemCancel')),
+                  ),
+                ),
+            ),
+          executeReason === ''
+            ? null
+            : h('p', { style: hint, 'data-guide-auth-reason': true }, executeReason),
+          // W1 delegate entry: each click opens a NEW guidance conversation
+          // seeded with the exact delegate command (never a command into the
+          // focused thread). Repeating a click for the same item+scope focuses
+          // the thread this parent already has (see findDelegateThread).
+          h(
+            'div',
+            { style: rowActions, 'data-guide-delegate-row': true },
+            delegations.map(delegation => h(
+              'button',
+              {
+                key: delegation.action,
+                type: 'button',
+                style: secondary,
+                onClick: () => chooseDelegation(delegation),
+                disabled: delegation.disabled || busy !== null,
+                // The tooltip is the exact command this click sends; when the
+                // action is disabled it carries the reason instead.
+                title: delegation.reasonCode === 'verified' || delegation.reasonCode === 'deferred'
+                  ? authReasonText(delegation.reasonCode, t)
+                  : delegation.line === '' ? undefined : delegation.line,
+                'data-guide-delegate': delegation.scope,
+                ...(delegation.reasonCode === 'verified' || delegation.reasonCode === 'deferred'
+                  ? { 'data-guide-delegate-reason': delegation.reasonCode } : {}),
+              },
+              t(delegation.labelKey),
+            )),
+          ),
+          (() => {
+            const blocked = delegations.find(delegation =>
+              delegation.reasonCode === 'verified' || delegation.reasonCode === 'deferred')
+            return blocked === undefined ? null : h('p', {
+              style: hint, role: 'status', 'data-guide-delegate-reason-text': true,
+            }, authReasonText(blocked.reasonCode, t))
+          })(),
+          h('p', { style: hint, 'data-guide-delegate-hint': true }, t('authDelegateHint')),
+          delegateModel === null
+            ? null
+            : h(
+              'div',
+              { style: { ...row, gap: 6 }, 'data-guide-delegate-confirm': delegateModel.scope },
+              h('div', { style: sectionTitle }, t('authDelegateConfirmTitle')),
+              h('p', { style: hint }, `${t('authConfirmItem')}：${delegateModel.id} ${delegateModel.title}`),
+              h('p', { style: hint }, `${t('authConfirmLine')}：`),
+              h('code', { style: { fontSize: 11, wordBreak: 'break-all' } }, delegateModel.line),
+              h('p', { role: 'alert', style: warn }, t('authDelegateExecuteWarn')),
+              h(
+                'div',
+                { style: rowActions },
+                h('button', {
+                  type: 'button',
+                  style: primary,
+                  onClick: sendDelegationConfirmed,
+                  disabled: busy !== null,
+                  'data-guide-delegate-confirm-send': true,
+                }, t('authDelegateConfirmSend')),
+                h('button', {
+                  type: 'button',
+                  style: secondary,
+                  onClick: () => setDelegateConfirm(null),
+                  disabled: busy !== null,
+                }, t('authCancel')),
+              ),
+            ),
+          confirmModel === null
+            ? null
+            : h(
+              'div',
+              { style: { ...row, gap: 6 }, 'data-guide-confirm': true },
+              h('div', { style: sectionTitle }, t('authConfirmTitle')),
+              h('p', { style: hint }, `${t('authConfirmMode')}：${confirmModel.mode === 'execute' ? t('authExecute') : t('authPlan')}`),
+              h('p', { style: hint }, `${t('authConfirmItem')}：${confirmModel.id} ${confirmModel.title}`),
+              h('p', { style: hint }, `${t('authConfirmCriteria')}：${confirmModel.completionCriteria !== '' ? confirmModel.completionCriteria : t('authConfirmNoCriteria')}`),
+              h('p', { style: hint }, `${t('authConfirmLine')}：`),
+              h('code', { style: { fontSize: 11, wordBreak: 'break-all' } }, confirmModel.line),
+              h(
+                'div',
+                { style: rowActions },
+                h('button', {
+                  type: 'button',
+                  style: primary,
+                  onClick: sendConfirmed,
+                  disabled: busy !== null,
+                  'data-guide-confirm-send': true,
+                }, t('authConfirmSend')),
+                h('button', {
+                  type: 'button',
+                  style: secondary,
+                  onClick: () => setConfirm(null),
+                  disabled: busy !== null,
+                }, t('authCancel')),
+              ),
+            ),
+        )
+        : null
+
       const rows = visibleThreads.map((thread) => {
         const summary = list?.byId?.[thread.id]
         const running = summary?.running === true
         const isArchived = archived.has(thread.id)
         const archiving = busy === `archive:${thread.id}`
+        const runtimeInfo = runtimes[thread.id]
+        const level = runtimeInfo?.level ?? 1
+        const waiting = runtimeInfo?.waiting === true
+        const paused = runtimeInfo?.paused === true
+        const rowStyle = {
+          ...row,
+          borderLeft: `3px solid ${paused ? 'var(--dsw-alias-state-error-primary, #dc2626)' : `color-mix(in srgb, rgb(${authLevelColor(level)}) 58%, var(--dsw-alias-border-l2))`}`,
+          background: `color-mix(in srgb, rgb(${authLevelColor(level)}) ${level === 1 ? 4 : 7}%, var(--dsw-alias-bg-l1))`,
+        }
         return h(
           'div',
-          { key: thread.id, style: row },
+          { key: thread.id, style: rowStyle, 'data-guide-level': level },
           h(
             'div',
             { style: rowHead },
-            h('span', { style: dot(running), 'aria-hidden': true }),
+            h('span', { style: dot(running, waiting, paused), 'aria-hidden': true }),
+            h('span', { style: authLevelBadgeStyle(level) }, t(AUTH_LEVEL_KEYS[level] ?? AUTH_LEVEL_KEYS[1])),
             h('div', { style: rowTitle }, threadTitle(thread.label, summary?.displayTitle, thread.id)),
           ),
           h(
             'div',
             { style: rowMeta },
+            waiting ? h('span', null, t('waitingTag')) : null,
+            paused ? h('span', null, t('pausedTag')) : null,
+            Number.isSafeInteger(runtimeInfo?.briefVersion)
+              ? h('span', { 'data-guide-brief-read': runtimeInfo.briefVersion }, `${t('briefReadTag')}${runtimeInfo.briefVersion}`)
+              : null,
             running ? h('span', null, t('runningTag')) : null,
             isArchived ? h('span', null, t('sleepTag')) : null,
             h('span', null, formatTime(thread.createdAt)),
@@ -1082,6 +2304,11 @@ window.__ModuleLoader__.load({
         capNote === '' ? null : h('div', { style: { ...warn, display: 'flex', alignItems: 'center', gap: 8 }, 'data-guide-capacity': true },
           h('span', null, capNote),
           stateFailed ? h('button', { type: 'button', style: secondary, onClick: retryState }, t('retry')) : null),
+        projectNote === '' ? null : h('p', { role: 'status', style: warn, 'data-guide-project-error': true }, projectNote),
+        questionCard,
+        proposalCard,
+        wizardCard,
+        authorizationCard,
         h('p', { style: fieldLabel }, t('questionLabel')),
         h('textarea', {
           ref: inputRef,
@@ -1120,12 +2347,14 @@ window.__ModuleLoader__.load({
           },
           busy === 'start' ? t('starting') : t('start'),
         ),
+        h('p', { style: hint }, t('startHint')),
         h(
           'div',
           { style: sectionRow },
           h('div', { style: sectionTitle }, t('threads')),
           h('span', { style: count }, String(threads.length)),
         ),
+        threads.length > 0 ? h('p', { style: hint }, t('composerHint')) : null,
         threads.length === 0 ? h('p', { style: empty }, t('empty')) : null,
         rows,
         goalNote ? h('p', { style: hint }, goalNote) : null,
@@ -1154,6 +2383,40 @@ window.__ModuleLoader__.load({
       const groups = React.useMemo(() => sectionThreadGroups(records, list, sessionId), [records, list, sessionId])
       const [busy, setBusy] = React.useState(null)
       const [note, setNote] = React.useState('')
+      const [runtimes, setRuntimes] = React.useState({})
+
+      const runtimeKey = React.useMemo(() => {
+        const parts = []
+        for (const [seat, threads] of [[sessionId, groups.current], [groups.rootId, groups.root]]) {
+          if (typeof seat !== 'string' || seat === '') continue
+          parts.push(`${seat}:${(threads ?? []).map(thread => thread.id).join(',')}`)
+        }
+        return parts.join('|')
+      }, [groups, sessionId])
+
+      React.useEffect(() => {
+        if (runtimeKey === '') { setRuntimes({}); return undefined }
+        let cancelled = false
+        const seats = runtimeKey.split('|').map(part => part.split(':'))
+        const load = async () => {
+          const next = {}
+          for (const [seat, ids] of seats) {
+            const childIds = ids === '' ? [] : ids.split(',')
+            if (childIds.length === 0) continue
+            try {
+              const value = await callHost(ctx, 'runtime', { sessionId: seat, childIds }, t)
+              Object.assign(next, value?.runtimes ?? {})
+            } catch {}
+          }
+          if (!cancelled) setRuntimes(next)
+        }
+        void load()
+        const timer = setInterval(() => { void load() }, 2500)
+        return () => {
+          cancelled = true
+          clearInterval(timer)
+        }
+      }, [ctx, t, runtimeKey])
 
       const open = async (thread) => {
         if (busy !== null) return
@@ -1184,11 +2447,26 @@ window.__ModuleLoader__.load({
         const summary = list?.byId?.[thread.id]
         const running = summary?.running === true
         const sleeping = archived.has(thread.id)
+        const runtimeInfo = runtimes[thread.id]
+        const level = runtimeInfo?.level ?? 1
+        const waiting = runtimeInfo?.waiting === true
+        const paused = runtimeInfo?.paused === true
         return h(
           'div',
-          { key: thread.id, style: taskRow },
-          h('span', { style: dot(running), 'aria-hidden': true }),
+          {
+            key: thread.id,
+            style: {
+              ...taskRow,
+              borderLeft: `3px solid ${paused ? 'var(--dsw-alias-state-error-primary, #dc2626)' : `color-mix(in srgb, rgb(${authLevelColor(level)}) 58%, var(--dsw-alias-border-l2))`}`,
+              paddingLeft: 6,
+            },
+            'data-guide-level': level,
+          },
+          h('span', { style: dot(running, waiting, paused), 'aria-hidden': true }),
+          h('span', { style: authLevelBadgeStyle(level) }, t(AUTH_LEVEL_KEYS[level] ?? AUTH_LEVEL_KEYS[1])),
           h('span', { style: taskTitle }, threadTitle(thread.label, summary?.displayTitle, thread.id)),
+          waiting ? h('span', { style: taskMeta }, t('waitingTag')) : null,
+          paused ? h('span', { style: taskMeta }, t('pausedTag')) : null,
           running ? h('span', { style: taskMeta }, t('runningTag')) : null,
           sleeping ? h('span', { style: taskMeta }, t('sleepTag')) : null,
           h(
@@ -1275,6 +2553,8 @@ window.__ModuleLoader__.load({
             cleanups.push(host.sidebarRightTabs.register({
               id: PANEL_TAB_ID,
               kind: PANEL_KIND,
+              // Extension band: our kind never shadows a built-in tab type.
+              priority: 'extension',
               title: () => host.locale.bind(NS)('title'),
               guide: [{
                 id: PANEL_TAB_ID,
@@ -1361,132 +2641,10 @@ window.__ModuleLoader__.load({
           offEn()
         })
 
-        // Pressure comes from the same Host snapshot as admission. No summary fallback.
-        const limitsRef = { current: DEFAULT_LIMITS }
-        ctx.effect(() => {
-          const sessions = serviceOf(ctx, 'sessions')
-          const workspaces = serviceOf(ctx, 'workspaces')
-          const right = serviceOf(ctx, 'sidebarRight')
-          const workspace = serviceOf(ctx, 'uiWorkspace')
-          if (typeof sessions?.list?.getSnapshot !== 'function'
-            || typeof workspace?.archiveSession !== 'function') return
-          let stopped = false
-          let detach = () => {}
-          const idleSince = new Map()
-          const inflight = new Set()
-          // Peak-hold state (C3): the band last in force and the deadline of
-          // its hold. Reset when pressure returns to that band or drops to none.
-          const holds = new Map()
-          let scanning = false, candidateOffset = 0
-          const scan = async () => {
-            if (stopped || scanning) return
-            scanning = true
-            try {
-            const now = Date.now()
-            const list = sessions.list.getSnapshot() ?? EMPTY_LIST
-            const archiveIds = workspaces?.list?.getSnapshot?.()?.archivedSessionIds
-            const archived = new Set(Array.isArray(archiveIds) ? archiveIds : EMPTY_IDS)
-            const allCandidates = archiveCandidates(loadRecords(), list)
-            const allCandidateIds = new Set(allCandidates.map(item => item.id))
-            const count = allCandidates.length
-            const offset = count ? candidateOffset % count : 0
-            const candidates = [...allCandidates.slice(offset), ...allCandidates.slice(0,offset)].slice(0,128)
-            candidateOffset = count ? (offset + candidates.length) % count : 0
-            const threads = new Map(candidates.map(item => [item.id, {seatId:item.parentSessionId}]))
-            if (!threads.size) { holds.clear(); return }
-            const state = await callHost(ctx, 'state', { sessionIds: [...new Set(candidates.map(item => item.parentSessionId))], candidates }, ctx.locale.bind(NS))
-            if (stopped) return
-            const snapshot = state?.admission
-            if (state?.panelCompat?.writable !== true || !snapshot || snapshot.enforcement !== 'native-materialize' || snapshot.unknown !== 0
-              || !Number.isFinite(snapshot.sampledAt) || Date.now() - snapshot.sampledAt > 10_000) { holds.clear(); return }
-            limitsRef.current = { ...DEFAULT_LIMITS, archive: { ...DEFAULT_LIMITS.archive, ...state.archive } }
-            if (!autoArchiveEnabled(limitsRef.current.archive)) { holds.clear(); return }
-            const busy = new Set(snapshot.busyIds ?? [])
-            const seenPools = new Set(), delays = new Map()
-            for (const pool of Object.values(snapshot.poolsBySession ?? {})) {
-              if (!pool.poolId || pool.unknown !== 0 || !Number.isSafeInteger(pool.capacity) || pool.capacity <= 0 || !Number.isSafeInteger(pool.used)) continue
-              seenPools.add(pool.poolId)
-              if (delays.has(pool.poolId)) continue
-              const previous = holds.get(pool.poolId) ?? { band: 'none', until: 0 }
-              const peak = nextHold(bandOf(pool.used, pool.capacity), previous.band, previous.until, now, limitsRef.current.archive.holdMs)
-              holds.set(pool.poolId, peak)
-              delays.set(pool.poolId, delayForBand(peak.band, limitsRef.current.archive))
-            }
-            for (const key of holds.keys()) if (!seenPools.has(key)) holds.delete(key)
-            for (const [childId, thread] of threads) {
-              const verified = state.archiveCandidates?.[childId]
-              if (verified?.status !== 'idle' || verified.parentSessionId !== thread.seatId) { idleSince.delete(childId); continue }
-              const pool = snapshot.poolsBySession?.[thread.seatId]
-              if (!pool || !delays.has(pool.poolId) || busy.has(childId)) { idleSince.delete(childId); continue }
-              const delay = delays.get(pool.poolId)
-              const summary = sessions.list.getSnapshot()?.byId?.[childId]
-              // Unknown state (no summary) is never archived: a background
-              // run whose row is not loaded must not be stopped by a guess.
-              if (archived.has(childId) || summary?.running === true
-                || threadOpen(right, thread.seatId, childId, workspace) || inflight.has(childId)) {
-                idleSince.delete(childId)
-                continue
-              }
-              // C3: keep the accumulated idle time when pressure is `none` or
-              // drops to a lower band; only an active/archived/open thread
-              // resets it. A long-idle thread therefore sleeps as soon as the
-              // effective band is high enough again.
-              const since = idleSince.get(childId) ?? now
-              idleSince.set(childId, since)
-              if (archiveVerdict(now, since, delay) !== 'archive') continue
-              inflight.add(childId)
-              callHost(ctx, 'auto-archive', { id: childId, parentSessionId: thread.seatId }, ctx.locale.bind(NS))
-                .catch(() => {})
-                .finally(() => {
-                  idleSince.delete(childId)
-                  inflight.delete(childId)
-                })
-            }
-            for (const childId of [...idleSince.keys()]) {
-              if (!allCandidateIds.has(childId)) idleSince.delete(childId)
-            }
-            } catch { holds.clear() } finally { scanning = false }
-          }
-          const attach = () => {
-            let offSessions = () => {}
-            let offWorkspaces = () => {}
-            try {
-              offSessions = sessions.list.subscribe?.(scan) ?? (() => {})
-            } catch {}
-            try {
-              offWorkspaces = workspaces?.list?.subscribe?.(scan) ?? (() => {})
-            } catch {}
-            const interval = typeof window !== 'undefined' && typeof window.setInterval === 'function'
-              ? window.setInterval(scan, ARCHIVE_TICK_MS)
-              : 0
-            detach = () => {
-              try { offSessions() } catch {}
-              try { offWorkspaces() } catch {}
-              if (interval !== 0 && typeof window.clearInterval === 'function') {
-                try { window.clearInterval(interval) } catch {}
-              }
-            }
-            scan()
-          }
-          void (async () => {
-            // O5: automatic archiving is opt-in. Read the Host policy once;
-            // without an explicit `archive.auto === true` no timer, scan or
-            // state polling starts. Manual archive is unaffected.
-            let policy
-            try { policy = await callHost(ctx, 'state', {}, ctx.locale.bind(NS)) } catch { return }
-            if (stopped) return
-            limitsRef.current = { ...DEFAULT_LIMITS, archive: { ...DEFAULT_LIMITS.archive, ...policy?.archive } }
-            if (!autoArchiveEnabled(limitsRef.current.archive)) return
-            attach()
-          })()
-          return () => {
-            stopped = true
-            detach()
-          }
-        }, 'guide-panel: idle archive')
+
       },
-      // Pure scheduling policy, exposed for tests only (no host access).
-      __internals: { clientCompatibility, resourceChild, threadOpen, archiveCandidates, isLegacyGuideTab, legacyTabs, cleanLegacyTabs, bandOf, delayForBand, nextHold, archiveVerdict, archiveDelay, autoArchiveEnabled, DEFAULT_LIMITS, rootAncestor, sectionThreadGroups, shieldNoteFor, modelNoteFor },
+      // Pure scheduling and authorization models, exposed for tests only (no host access).
+      __internals: { clientCompatibility, resourceChild, threadOpen, isLegacyGuideTab, legacyTabs, cleanLegacyTabs, rootAncestor, sectionThreadGroups, shieldNoteFor, modelNoteFor, authorizationLine, authorizationActions, confirmPreview, delegateCommand, delegateActions, delegatePreview, findDelegateThread, defaultProjectItemId, projectErrorNote, workItemOptionLabel, acceptanceLinesFor, criteriaFromLines, editorPayload },
     }
   },
 })

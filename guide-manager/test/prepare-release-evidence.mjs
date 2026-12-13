@@ -1,7 +1,7 @@
 /** Opt-in retained fixed-commit fixture. No remote calls or root Git mutations. */
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { digest, writeJson } from '../install.js'
 import { RELEASE_KEYS, RELEASE_PACKAGES } from '../release.js'
@@ -15,8 +15,9 @@ const source = join(output, 'fixed-source')
 mkdirSync(source)
 for (const key of RELEASE_KEYS) {
   const directory = RELEASE_PACKAGES[key].slice('@local/dsh-'.length)
-  cpSync(join(root, directory), join(source, directory), { recursive: true,
-    filter: (path) => !path.split(sep).some((part) => ['node_modules', 'test', 'scripts', '.git'].includes(part)) })
+  const from = join(root, directory)
+  cpSync(from, join(source, directory), { recursive: true,
+    filter: (path) => !relative(from, path).split(sep).some((part) => ['node_modules', 'test', 'scripts', '.git'].includes(part)) })
 }
 writeFileSync(join(source, '.gitattributes'), '* text=auto eol=lf\n')
 const git = (args) => execFileSync('git', args, { cwd: source, encoding: 'utf8', windowsHide: true }).trim()

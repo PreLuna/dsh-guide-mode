@@ -1,36 +1,21 @@
-# guide-goal-adapter
+# guide-goal-adapter · 主会话什么时候继续
 
-独立 Host 插件，复用宿主 `dsh-goal-round-driver` 的 `apply()`，只在私有 subagents 作用域过滤已确认的直属指导 activation。不复制 driver/join 源码，也不改全局 subagent 服务。
+在 DSH 的 goal 任务中，你可能一边让主会话推进工作，一边问指导“下一步还缺什么”。这个可选组件让主会话在只剩指导运行时继续下一轮，同时保留宿主对普通工作的等待。
 
-## 行为
+## 先看还有谁在运行
 
-- 跟踪中的创建工作、external、closing、拥有后代工作的指导、身份不明对象保守等待；
-- 信任的直属指导不阻塞父会话续轮；
-- 身份使用 sessionQuery 的 observation lease 和子会话自身 descriptor，忽略继承事件；
-- 其他 driver 产物保持原等待行为；
-- 后置用户 patch 重新启用原 driver 时，adapter 拒绝重复调度入口并报告配置错误。
+[core.js](core.js) 只在目标驱动使用的服务范围内调整 `waitForTreeWork`。它用子会话自己的身份记录判断提供者，主会话仍使用原生的子代理服务。
 
-## 状态
+| 观察到的成员 | 处理方式 |
+|---|---|
+| 只有运行中的 `guide-fork` 成员 | 跳过这次等待 |
+| 还有普通子代理，即使它由指导创建 | 交给原生等待逻辑 |
+| 有外部成员、运行成员身份不明，或无法可靠枚举 | 保留原生处理，避免漏等普通任务 |
 
-`guideGoalAdapter.getState()` 返回 `ready` / `filtered` / `native` 及诊断原因。panel 的 `/guide/api/state` 暴露该状态；`native` 表示指导仍可能阻挡续轮。
+## 怎样判断适配是否工作
 
-## 安装
+`ready` 表示服务已就绪。`filtered` 表示已经检查过成员，其中也可能有需要等待的普通工作。若显示 `native`，结合原因检查宿主等待接口和会话查询服务。面板里的 `absent` 表示没有找到该适配器服务。
 
-由 manager 六组件流程安装；profile 中登记 adapter 和原 driver 的成对 intent。安装脚本不覆盖原 driver。卸载沿用原 driver 的取消/disarm 语义，不自动恢复用户 goal。
+[启动配置](cordis.patch.yml)与宿主目标驱动配合使用。不要另外启用第二个目标调度入口。变更前后，用“只有指导”和“指导加普通任务”两种场景分别复核。
 
-## 验证
-
-```powershell
-$env:ELECTRON_RUN_AS_NODE = '1'
-& '<DSH安装目录>/DeepSeek Harness.exe' --expose-internals guide-goal-adapter/test/run-host.mjs
-node guide-goal-adapter/scripts/smoke.mjs
-node guide-goal-adapter/scripts/smoke.mjs --integration
-```
-
-隔离 smoke 使用独立 `DSH_HOME` 和确定性模型，不读取真实用户凭据、不调用外部模型。
-
-## 边界
-
-- 只核验支持基线的具体 driver/join 产物；
-- 未知产物不承诺过滤；
-- 不恢复用户 goal，不替代原生 goal 生命周期。
+在仓库根目录运行 `node --test guide-goal-adapter/test/adapter.test.mjs`。面板显示与实际行为不符时看[故障排查](../docs/TROUBLESHOOTING.md)。

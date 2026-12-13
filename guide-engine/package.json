@@ -1,0 +1,21 @@
+{
+  "name": "@local/dsh-guide-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "exports": {
+    ".": "./core/index.js"
+  },
+  "files": [
+    "core",
+    "README.md",
+    "package.json"
+  ],
+  "scripts": {
+    "test": "node --test --test-isolation=none"
+  },
+  "engines": {
+    "node": ">=24.13 <25"
+  }
+}

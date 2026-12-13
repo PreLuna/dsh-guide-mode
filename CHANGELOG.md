@@ -1,72 +1,106 @@
-# Release history
+# 变更记录
 
-## manager 1.4.2 / guide-v1.6.1 — 2026-11-25
+组件分别编号，发行标签标识一组经过核对的组合。安装前请对照[发布页](https://github.com/PreLuna/dsh-guide-mode/releases)和管理器中显示的实际版本。`guide-v1.2.0` 保留为草稿，正式记录从 `guide-v1.2.1` 继续。
 
-- Manager: show the installed manager package version as "管理器版本" and label the existing `dshGuide.release` value as "组件基线"; no runtime behavior change.
-- Validation: `npm test`, direct `node scripts/test.mjs`, `build:check`, `repo:check`. Published `guide-v1.6.1`; deployed live manager 1.4.2.
+## 当前源码
 
-## manager 1.4.1 / guide-v1.6.0 — 2026-11-23
+管理器 `1.4.4`，指导预设 `1.5.0`，面板、准入、结算防护以及两个可选适配器均为 `1.3.0`。此处记录源码变化，正式发布以对应标签为准。
 
-- Panel: retry the Host `state` request after a transient failure instead of leaving Start disabled; dispose the `guideSidebarAdapter` injection on unmount; add zh/en retry copy.
-- Unify the six-component baseline at 1.2.1. The packaged component READMEs changed after `guide-v1.5.0`, so repacking them at 1.1.0 would violate the same-version/different-bytes release gate; a new baseline is the only way to ship the current docs without reverting them.
-- Manager: declare all six 1.2.1 components in the component BOM and publish manager 1.4.1.
-- Tooling: `node scripts/test.mjs` falls back to the Node-bundled npm CLI when `npm_execpath` is absent.
-- Docs: record why the 1.1.1/1.2.0 acceptance-branch versions exist and that the next component change needs a fresh version.
-- Validation: `npm test` and direct `node scripts/test.mjs` (34 processes, 155 manager cases), `build:check`, `repo:check`. Published `guide-v1.6.0` (commit `886a3bf`) with eleven verified assets and marked latest; deployed live manager 1.4.1 and components 1.2.1.
+### 项目与验收
 
-## manager 1.4.0 / guide-v1.5.0 — 2026-11-17
+- 首次使用可从面板创建简报。支持新建和编辑工作项，预览后再写入。选择器同时显示编号、状态与标题。
+- 可以一次补齐理由、完成标准和验收条目。指导根据前置条件和证据推荐下一步，缺少标准时先建议规划。验收后若工作区发生变化，会提示复核。
+- 增加只读 Git 工具 `guide_repo`，可以对照工作区差异与提交历史。查阅[技术参考](docs/REFERENCE.md)了解当前 13 个工具。
 
-- Add hard-interrupt recovery: read-only diagnosis of interrupted install/package/maintenance/migration transactions, explicit restore helpers, and a manager page recovery entry.
-- Add package-cache rebuild: inspect the seven pinned cache files, rebuild missing/corrupt entries from a published catalog or local release directory, and verify SHA-256 before replacing files.
-- Validation: 4 cache cases, 5 recovery cases, 1 remote cache-rebuild case; isolated cache rebuild and install-recovery acceptance passed. Published `guide-v1.5.0` (commit `47fc5f4`) and deployed live manager `1.4.0`.
-- Known gap: real process-kill/power-loss injection for recovery is not yet run.
+### 授权与对话
 
-## manager 1.3.0 / guide-v1.4.0 — 2026-11-16
+- 面板提供规划、验证和执行三类委托。验证可以运行绑定测试。委托执行时，每轮写文件或执行终端命令前需通过检查点。
+- 在输入区或侧栏回答问题、跳过普通提问或暂停并说明。建议卡显示要发送的命令。回答偏好不会产生新权限。
+- 修正带任务的授权命令在输入框预处理路径中延迟投递的问题。命令记录与实际任务分别查看。Git 写入前要求先展示差异并等待确认，推送另行确认。
+- 面板支持长列表滚动、手动归档与重新打开。技能加载会检查可用性、审查身份、工作项适配度与当前权限。
 
-- Add link-source migration: inventory seven `link:` packages, compare source and release files, build an exact plan, cold-migrate to pinned tgz, snapshot the source, and restore on failure.
-- Add `/migration` API and MigrationCard.
-- Validation: 8 migration cases; isolated real-pnpm migration; independent Electron desktop end-to-end acceptance. Published `guide-v1.4.0` (commit `bf9e51e`) and deployed live manager `1.3.0`.
-- Known gap: real Edge browser UI for the migration card.
+### 使用文档
 
-## 2026-11-10 — local source switch
+[图文教程](教程/README.md)与插件源码一起发布。新增 [命令手册](docs/COMMANDS.md)、[权限说明](docs/PERMISSIONS.md)与动手练习。当前说明按安装、使用、排错和维护整理。历史开发计划与旧验收报告可通过 Git 历史查阅。
 
-- Switch the maintainer desktop profile from workspace links to pinned release tgz packages (manager 1.2.0, six components 1.1.0).
-- Keep source directories and unrelated plugins/configuration.
-- This was a one-off maintenance operation, not a general migration feature.
+## guide-v1.7.0 — 2026-12-04
 
-## manager 1.2.0 / guide-v1.3.0 — 2026-11-09
+组件组合：manager `1.4.3`、preset `1.4.8`、panel / admission / shield / sidebar-adapter / goal-adapter `1.2.2`。
 
-- Add panel-managed installation and restart: preview the plan, confirm, detached executor stops the target DSH, applies the package transaction, restarts, returns to the Guide page and verifies health.
-- Cover first install, independent/coupled upgrades, version restore, repair, uninstall and same-protocol manager upgrade.
-- Manual helpers remain as recovery entries.
+- 把指导 preset、项目 schema 2、逐条验收、真人授权和失败预算带入正式发布组合。
+- 迁移到 DSH `0.2.2-rc.5` 的公共扩展点：`engines.dsh`、特性探测、`tools.guard`、`sidebarRightTabs`。
+- 面板支持创建/打开/归档指导会话；准入、goal 并行、结算防护和模型投影按新 Host API 工作。
+- manager 同步组件基线，提供安装/升级/恢复/迁移/缓存/硬中断恢复和公开 Release 来源。
+- 发布 11 个资产（7 个包 + 清单/说明/示例配置/SHA256SUMS），正式发布经过显式 `publish`。
+- 升级注意：宿主基线为 DSH `0.2.2-rc.5`；安装后需要重启，组件组合以 manager `1.4.3` 为准；回滚走「组件升级与包版本恢复」。
 
-## manager 1.1.3 / guide-v1.2.2 — 2026-11-09
+## guide-v1.6.1 — 2026-11-25
 
-- Fix authorized draft discovery through the release listing.
-- Add an independent public manager update candidate for remote upgrade acceptance.
+组件组合：manager `1.4.2`、六组件 `1.2.1`。
 
-## manager 1.1.2 / guide-v1.2.1 — 2026-11-09
+- 管理页显示已安装 manager 的实际版本，并把 `dshGuide.release` 显示为“组件基线”。
+- 修复面板状态请求偶发失败后 Start 不可恢复的问题。
+- 统一六组件基线到 `1.2.1`。
 
-- Add the default anonymous public GitHub Release source.
-- Add source check, download, cancellation/retry, refresh recovery and exact-plan confirmation.
-- Keep authenticated private sources; browsers never receive tokens or arbitrary download paths.
+## guide-v1.6.0 — 2026-11-23
 
-## manager 1.1.1 / guide-v1.2.0 — 2026-11-09
+组件组合：manager `1.4.1`、六组件 `1.2.1`。
 
-- Publish the peer-coupled acceptance series for the first real remote upgrade.
-- Keep finite compatibility combinations and historical package references for cold upgrade/restore.
+- 面板在 Host `state` 短暂失败后重试，避免 Start 一直禁用。
+- 卸载时释放 `guideSidebarAdapter` 注入；补中英文重试文案。
+- 六组件基线升到 `1.2.1`，manager 声明完整组件 BOM。
+- `node scripts/test.mjs` 在缺少 `npm_execpath` 时回退到 Node 自带 npm CLI。
+
+## guide-v1.5.0 — 2026-11-17
+
+组件组合：manager `1.4.0`、六组件 `1.1.0`。
+
+- 新增硬中断恢复：只读诊断安装/升级/维护/迁移事务，提供显式恢复 helper 和页面入口。
+- 新增包缓存重建：清点七个固定缓存，缺失/损坏时按发布清单或本地目录重建，写前校验 SHA-256。
+- 恢复不盲删 pending；缓存重建只写缓存，不改依赖图。
+
+## guide-v1.4.0 — 2026-11-16
+
+组件组合：manager `1.3.0`、六组件 `1.1.0`。
+
+- 新增开发 `link:` 来源迁移：盘点七个包、对比源码与发布文件、生成精确计划、冷迁移到固定 tgz。
+- 迁移前保存源码快照和四文件；失败恢复原 link 或快照。
+- 新增 `/migration` API 和迁移卡片。
+- 在隔离 profile 和独立桌面完成端到端验收。
+
+## guide-v1.3.0 — 2026-11-09
+
+组件组合：manager `1.2.0`、六组件 `1.1.0`。
+
+- 面板内完成安装与重启：预览计划、确认、分离执行器停 DSH、应用事务、重启并核对。
+- 覆盖首次安装、独立/联动升级、版本恢复、修复、卸载和同协议 manager 升级。
+- 自动执行使用 Windows 自带 PowerShell 5.1，不要求 PowerShell 7。
+- 手动 helper 保留为恢复入口。
+
+## guide-v1.2.2 — 2026-11-09
+
+组件组合：manager `1.1.3`、preset `1.1.0`、panel `1.2.0`、shield/admission `1.1.1`、sidebar/goal `1.1.0`。
+
+- 修复授权草稿在 Release 列表里的发现路径。
+- 增加独立的公开 manager 更新候选，用于远端升级验收。
+
+## guide-v1.2.1 — 2026-11-09
+
+组件组合：manager `1.1.2`、preset `1.1.0`、panel `1.2.0`、shield/admission `1.1.1`、sidebar/goal `1.1.0`。
+
+- 新增默认匿名公开 GitHub Release 来源。
+- 新增来源检查、下载、取消/重试、刷新恢复和精确计划确认。
+- 保留认证私有源；浏览器不接收 token 或任意下载路径。
+
+## guide-v1.1.1 — 2026-11-09
+
+组件组合：manager `1.1.1`、panel `1.1.1`、其余六组件 `1.1.0`。
+
+- 发布 peer 耦合的验收系列，用于第一次真实远端升级。
+- 保留有限兼容组合和历史包引用，支持冷升级/恢复。
 
 ## guide-v1.1.0 — 2026-11-09
 
-- First public release baseline: six components and manager 1.1.0, schema 1 catalogs and the fixed-version combination contract.
-- Includes package installation/upgrade/maintenance and the public release/consumer tooling.
-
-## 1.1.0 — 2026-11-03
-
-- Add native admission, settlement shield, goal/sidebar adapters and the option to run without the sidebar fork.
-- Add the official Plugins page Guide tab, component inventory, compatibility gates, hot/cold switches, link reload and patch rollback.
-- Add guide-skill fallback, generated-client checks and reversible profile tooling.
-
-## 1.0.0
-
-- Initial local baseline: guidance sessions, goal/sidebar adapters, independent shield and native admission.
+- 首个公开版本：六组件 + manager `1.1.0`，schema 1 目录和固定版本组合契约。
+- 包含包安装/升级/维护、公开 Release 和消费端工具。
+- 指导会话、原生准入、结算防护、goal/sidebar 适配器和插件页「指导」页签进入基线。

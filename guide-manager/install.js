@@ -95,9 +95,9 @@ export function createInstallPlan(state, release, requested) {
   const warnings = []
   if (!state.profile?.dir || !isAbsolute(state.profile.dir)) throw new Error('profile-unavailable')
   if (state.pending?.present || state.pending?.error) blockers.push('cold-toggle-pending')
-  if (state.host?.dsh?.match !== true || state.host?.cordis?.match !== true) blockers.push('unsupported-install-host')
+  if (state.host?.dsh?.match === false || state.host?.cordis?.match === false) blockers.push('unsupported-install-host')
   if (state.host?.artifacts?.verified === false) blockers.push('host-artifact-mismatch')
-  if (state.host?.verified !== true || state.host?.artifacts?.verified !== true) warnings.push('host-not-fully-verified')
+  if (state.host?.verified !== true) warnings.push('host-not-fully-verified')
   if (state.skills?.status !== 'ready') warnings.push('guide-skill-not-ready')
   const profile = readJson(join(state.profile.dir, 'package.json'))
   const selectedBundles = profile.dsh?.profile?.bundles ?? []
@@ -110,7 +110,7 @@ export function createInstallPlan(state, release, requested) {
     if (installed?.installed && spec === undefined) blockers.push(`not-profile-owned:${key}`)
     if (spec !== undefined && (!selectedBundles.includes(source.package) || installed?.enabled !== true)) blockers.push(`existing-component-disabled:${key}`)
     if (spec !== undefined && installed?.contract !== source.contract) blockers.push(`contract-mismatch:${key}`)
-    if (key === 'sidebar' && state.host?.betterSidebar?.match !== true) blockers.push('sidebar-host-unavailable')
+    if (key === 'sidebar' && state.host?.betterSidebar?.match === false) blockers.push('sidebar-host-unavailable')
     return { key, package: source.package, version: source.version, contract: source.contract, file: source.file, sha256: source.sha256, action: spec === undefined ? 'install' : 'retain', previousSpec: spec ?? null }
   })
   const body = {

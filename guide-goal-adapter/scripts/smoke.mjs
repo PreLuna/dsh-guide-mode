@@ -1,5 +1,6 @@
 /** Isolated real-profile mount. Never uses or changes the desktop profile. */
 import { cpSync, mkdirSync, writeFileSync, existsSync, realpathSync, symlinkSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
@@ -58,7 +59,6 @@ const testPatches = integration ? [{ insert: [{
 }] }] : []
 if (process.env.DSH_SMOKE_SCENARIO === 'residual') testPatches.push({ id: 'guide-panel', name: '@local/dsh-guide-panel', config: {
   model: { hideGuidance: true, blockControl: true },
-  archive: { auto: true, lowDelayMs: 3000, midDelayMs: 2000, highDelayMs: 1000, holdMs: 4000 },
 } })
 if (process.env.DSH_SMOKE_TERMINAL_SHELL) testPatches.push({ id: 'optional-persistent-terminals', config: [
   { id: 'optional-terminal-registry', name: '@deepseek-ai/dsh-terminal' },
@@ -87,7 +87,7 @@ if (process.env.DSH_SMOKE_REAL_MODEL === '1') {
   console.log(JSON.stringify({ realModelAuth: 'copied to isolated DSH_HOME (values not logged)' }))
 }
 
-const executable = process.env.DSH_ELECTRON ?? 'C:/Users/wang/AppData/Local/Programs/DeepSeek Harness/DeepSeek Harness.exe'
+const executable = process.env.DSH_ELECTRON ?? join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData/Local'), 'Programs/DeepSeek Harness/DeepSeek Harness.exe')
 const cli = join(dirname(executable), 'resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')
 const runtimeDir = join(dirname(executable), 'resources/app.asar/dsh')
 const desktopHost = join(runtimeDir, 'node_modules/@deepseek-ai/dsh-desktop-host/lib/index.js')
@@ -160,7 +160,7 @@ try {
           if (data.settlementShield?.mode !== 'active' || data.settlementShield?.inject !== true) {
             throw new Error(`O8 settlement shield not active: ${JSON.stringify(data.settlementShield)}`)
           }
-          if (process.env.DSH_EXPECT_ADMISSION === '1' && (data.admission?.mode !== 'active' || data.admission?.enforcement !== 'native-materialize'
+          if (process.env.DSH_EXPECT_ADMISSION === '1' && (data.admission?.mode !== 'active' || !['public-start-activation', 'advisory-panel-assert'].includes(data.admission?.enforcement)
             || data.admission?.capacity !== 8 || data.admission?.reserve !== 2 || data.admission?.maxGuides !== 4)) {
             throw new Error(`Admission deployment is not active with Host 8 / reserve 2 / global 4: ${JSON.stringify(data.admission)}`)
           }
@@ -187,7 +187,7 @@ try {
           if (sidebar && integration) {
             const browser = spawn('python', [join(workspace, 'guide-sidebar-adapter/test/browser_test.py')], { cwd: workspace, env: { ...process.env, PYTHONUTF8: '1' }, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
             browser.stdin.end(JSON.stringify({ entryUrl, parent: runtime.parent, autoParent: runtime.autoParent, output: smokeRoot,
-              scenario: process.env.DSH_SMOKE_SCENARIO, residualTimers: process.env.DSH_RESIDUAL_TIMERS !== '0' }))
+              scenario: process.env.DSH_SMOKE_SCENARIO }))
             let browserOutput = ''
             browser.stdout.on('data', text => { browserOutput += text })
             browser.stderr.on('data', text => { browserOutput += text })

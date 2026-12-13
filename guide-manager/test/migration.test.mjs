@@ -246,8 +246,8 @@ test('5E-2 Host migration API returns the exact plan and stages a guarded pendin
   let route
   const store = new Map([
     ['profileContext', { dir: data.profile, name: 'migration', home: data.root, installAnchor: join(data.root, 'install.json') }],
-    ['clientModules', { release: { version: '0.2.1-rc.3', commit: 'be72761ee1a6736ebcdf4f3739363b083ae53c98' } }],
-    ['pluginPackages', { packageOf(name) { return name === '@deepseek-ai/cordis' ? { version: '4.0.5' } : undefined } }],
+    ['clientModules', { release: { version: '0.2.2-rc.5', commit: 'be72761ee1a6736ebcdf4f3739363b083ae53c98' } }],
+    ['pluginPackages', { packageOf(name) { return name === '@deepseek-ai/cordis' ? { version: '4.1.0' } : undefined } }],
     ['pluginManager', { listPlugins: async () => [], listBundles: () => [] }],
     ['webServer', { register(options) { route = options; return () => {} } }],
     ['connection', { requestRejection: () => undefined }],

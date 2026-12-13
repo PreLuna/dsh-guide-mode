@@ -176,7 +176,7 @@ export function createMigrationPlan(state, { catalogPath, managerCatalogPath, co
   if (!Array.isArray(requested) || requested.length === 0 || requested.length > MIGRATION_KEYS.length
     || new Set(requested).size !== requested.length || requested.some((key) => !MIGRATION_KEYS.includes(key))) throw new Error('invalid-migration-components')
   const blockers = []
-  if (state.host?.dsh?.match !== true || state.host?.cordis?.match !== true) blockers.push('unsupported-migration-host')
+  if (state.host?.dsh?.match === false || state.host?.cordis?.match === false) blockers.push('unsupported-migration-host')
   let manager = null
   if (requested.includes('manager')) {
     try { manager = readManagerCatalog(managerCatalogPath, host) }

@@ -1,6 +1,6 @@
 /** Freeze test data versions independently of the checkout's release versions. */
 import { cpSync, mkdirSync } from 'node:fs'
-import { join, sep } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { readJson, writeJson } from '../install.js'
 import { RELEASE_KEYS, RELEASE_PACKAGES } from '../release.js'
 export function baselineSource(output, workspace, versions = {}) {
@@ -8,8 +8,12 @@ export function baselineSource(output, workspace, versions = {}) {
   mkdirSync(output, { recursive: true })
   for (const key of RELEASE_KEYS) {
     const directory = RELEASE_PACKAGES[key].slice('@local/dsh-'.length)
-    cpSync(join(workspace, directory), join(output, directory), { recursive: true,
-      filter: (path) => !path.split(sep).some((part) => ['node_modules', 'test', 'scripts', '.git'].includes(part)) })
+    const from = join(workspace, directory)
+    cpSync(from, join(output, directory), { recursive: true,
+      // Compare the path *inside* the copied tree: a checkout living under a
+      // directory named `test` (e.g. D:\files\Project\test) must not be
+      // filtered out wholesale.
+      filter: (path) => !relative(from, path).split(sep).some((part) => ['node_modules', 'test', 'scripts', '.git'].includes(part)) })
     const file = join(output, directory, 'package.json'), manifest = readJson(file)
     manifest.version = versionOf(manifest.name)
     for (const group of ['dependencies', 'peerDependencies']) for (const name of Object.keys(manifest[group] ?? {})) {

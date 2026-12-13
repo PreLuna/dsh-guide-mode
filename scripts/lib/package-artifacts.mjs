@@ -1,6 +1,6 @@
 /** Shared offline npm pack and fixed-commit materialization. Never publishes. */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { artifactInventory } from '../../guide-manager/artifacts.js'
 import { digest, fingerprint } from '../../guide-manager/install.js'
@@ -48,10 +48,16 @@ export function materializeCommit(repositoryRoot, requestedCommit, output) {
   mkdirSync(output, { recursive: true })
   const archive = join(output, 'source.zip')
   git(['archive', '--format=zip', '--prefix=source/', '-o', archive, commit])
-  const entries = execFileSync('tar', ['-tf', archive], { encoding: 'utf8', windowsHide: true }).split(/\r?\n/).filter((item) => item && !item.endsWith('/')).map((item) => item.replace(/^source\//, '')).sort()
-  const expected = git(['ls-tree', '-r', '--name-only', commit]).trim().split('\n').sort()
-  if (fingerprint(entries) !== fingerprint(expected)) throw new Error('source-archive-inventory-mismatch')
+  // On Windows tar -t prints filenames in the console code page. Compare the
+  // actual extracted names with NUL-delimited UTF-8 Git paths instead.
+  const expected = git(['ls-tree', '-rz', '--name-only', commit]).split('\0').filter(Boolean).sort()
+  if (expected.some(path => /^(?:教程示例|\.guide|\.scratch|\.local-archive|\.dsh-pilot|dist)\//.test(path))) throw new Error('private-source-artifacts')
   execFileSync('tar', ['-xf', archive, '-C', output], { windowsHide: true })
+  const source = join(output, 'source')
+  const entries = readdirSync(source, {recursive:true,withFileTypes:true})
+    .filter(entry => entry.isFile()).map(entry => join(entry.parentPath, entry.name).slice(source.length+1).replaceAll('\\','/')).sort()
+  if (fingerprint(entries) !== fingerprint(expected)) throw new Error('source-archive-inventory-mismatch')
+
   return { commit, sourceRoot: join(output, 'source'), archive, files: entries.length }
 }
 

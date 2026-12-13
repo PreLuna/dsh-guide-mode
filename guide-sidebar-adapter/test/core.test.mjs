@@ -1,3 +1,4 @@
+/* Pure registry/facade contract for the sidebar takeover. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createTaskRegistry, taskSnapshot, createTaskListView, sessionFacade } from '../core.js'
@@ -25,6 +26,22 @@ test('task enumeration hides guidance branches while direct session lookups rema
   assert.equal(source.projectionsBySession.root.values.subagentCatalog.length, 2)
   assert.throws(() => { view.byId.root = null }, /read-only/)
 })
+test('descendants are hidden regardless of summary order and cycles terminate', () => {
+  const registry = createTaskRegistry()
+  registry.registerTaskFilter(guideFilter)
+  const byId = {
+    // The grandchild is enumerated before its parent; a single pass would
+    // leave it visible.
+    'grand-child': { id: 'grand-child', parentId: 'child', displayTitle: 'deep work' },
+    child: { id: 'child', parentId: 'guide', displayTitle: 'child work' },
+    guide: { id: 'guide', parentId: 'root', displayTitle: '指导: root' },
+    root: { id: 'root', parentId: 'leaf' },
+    leaf: { id: 'leaf', parentId: 'root' },
+    worker: { id: 'worker', parentId: 'root' },
+  }
+  const view = taskSnapshot({ byId, projectionsBySession: {} }, registry)
+  assert.deepEqual(Object.keys(view.byId).sort(), ['leaf', 'root', 'worker'])
+})
 test('registry changes notify once, refresh stable snapshots, and dispose cleanly', () => {
   const registry = createTaskRegistry(), source = fixture()
   let sourceListener, notifications = 0
@@ -34,6 +51,7 @@ test('registry changes notify once, refresh stable snapshots, and dispose cleanl
   assert.equal(view.getSnapshot(), source)
   const filterOff = registry.registerTaskFilter(guideFilter)
   const first = view.getSnapshot()
+  assert.notEqual(first, source)
   assert.equal(view.getSnapshot(), first); assert.equal(notifications, 1)
   filterOff(); assert.equal(view.getSnapshot(), source); assert.equal(notifications, 2)
   off(); assert.equal(sourceListener, undefined)
@@ -58,4 +76,3 @@ test('sections preserve order/identity and session methods retain their receiver
   const sessions = { value: 7, list: { getSnapshot: fixture, subscribe: () => () => {} }, method() { return this.value } }
   assert.equal(sessionFacade(sessions, registry).method(), 7)
 })
-

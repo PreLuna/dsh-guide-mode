@@ -9,13 +9,5 @@
           hideGuidance: true
           blockControl: true
         # O8 is owned by the independent @local/dsh-guide-shield Host bundle.
-        # O5: automatic archiving is opt-in; set auto: true to enable it.
-        # Idle-sleep delays per pressure band (25% / 50% / 75% of capacity).
-        archive:
-          auto: false
-          lowDelayMs: 600000
-          midDelayMs: 180000
-          highDelayMs: 30000
-          # Peak hold: a dropped band stays in force this long. Must be greater
-          # than highDelayMs, otherwise the high band cannot fire after a drop.
-          holdMs: 120000
+        # W4: automatic archiving is retired; manual archive is the only
+        # lifecycle exit. There is deliberately no archive policy here.
