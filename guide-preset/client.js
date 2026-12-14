@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     function GuideCommandHistory() {
       return React.createElement('section', { 'aria-label': '指导指令记录', style: { padding: '8px 0', color: 'var(--dsw-alias-label-secondary)', fontSize: 13 } },
         React.createElement('strong', null, '指导指令记录'),
-        React.createElement('p', { style: { margin: '4px 0 0' } }, '下方显示你发送的指令及处理结果。plan / execute 只切换权限；附带任务文字或另发消息后，模型才会开始回复。'))
+        React.createElement('p', { style: { margin: '4px 0 0' } }, '下方显示你发送的指令及处理结果。授权后，请在这里告诉指导具体要做什么。'))
     }
 
     // ── composer slash source ─────────────────────────────────────────────
@@ -390,7 +390,7 @@ window.__ModuleLoader__.load({
         color: 'var(--dsw-alias-label-secondary, #6b7280)', fontSize: 18, lineHeight: '24px',
         padding: 0, width: 28, height: 28,
       }
-      const title = { margin: '2px 0 12px', fontSize: 16, lineHeight: '24px', fontWeight: 600 }
+      const title = { margin: '2px 0 12px', fontSize: 16, lineHeight: '24px', fontWeight: 600, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }
       const option = {
         width: '100%', display: 'flex', alignItems: 'flex-start', gap: 9, textAlign: 'left',
         margin: '0 0 7px', padding: '9px 10px', borderRadius: 9, cursor: 'pointer',
@@ -440,12 +440,13 @@ window.__ModuleLoader__.load({
               onClick: () => { setHiddenId(question.questionId); setNote('') },
             }, '×'),
           ),
-          React.createElement('p', { style: title }, question.question),
-          h('div', { style: { marginBottom: 8 } },
+          React.createElement('p', { style: checkpoint ? { ...title, maxHeight: '20vh', overflowY: 'auto', fontSize: 14, lineHeight: '20px' } : title }, question.question),
+          h('div', { style: checkpoint ? { display:'flex', gap:6, position:'sticky', bottom:46, background:levelStyle.background, zIndex:1 } : { marginBottom: 8 } },
             (Array.isArray(question.options) ? question.options : []).map((item, index) => h('button', {
               key: item.id,
               type: 'button',
-              style: option,
+              style: { ...option, ...(checkpoint ? { flex:1, minWidth:0, padding:6, gap:3, justifyContent:'center' } : {}),
+                ...(selected === item.id ? { outline:'2px solid ' + levelStyle.accent } : { background:'transparent' }) },
               disabled: busy,
               'aria-pressed': selected === item.id,
               'data-guide-ask-option': item.id,
@@ -454,7 +455,7 @@ window.__ModuleLoader__.load({
             h('span', { style: number }, String(index + 1)),
             h('span', null,
               h('span', { style: { fontWeight: 500 } }, item.label),
-              item.description ? h('span', { style: { display: 'block', marginTop: 2, fontSize: 12, color: 'var(--dsw-alias-label-secondary, #6b7280)' } }, item.description) : null,
+              item.description && !checkpoint ? h('span', { style: { display: 'block', marginTop: 2, fontSize: 12, color: 'var(--dsw-alias-label-secondary, #6b7280)' } }, item.description) : null,
             ))),
           ),
           question.allowCustom === true
@@ -467,7 +468,7 @@ window.__ModuleLoader__.load({
             })
             : null,
           h('p', { style: helper }, checkpoint
-            ? '这是执行检查点，不会跳过授权。暂停会撤销本次 execute 授权，指导会说明原本要执行什么。'
+            ? '继续仅限清单内操作。先讨论会停止本轮执行，原委托仍在。要彻底停止，请在指导面板点「收回授权」。'
             : '跳过不会产生授权；指导会继续当前讨论，不再追问。'),
           h('div', { style: footer },
             h('button', {

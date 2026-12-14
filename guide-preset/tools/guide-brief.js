@@ -22,9 +22,10 @@ export function createBriefTool({ store, cache, config, runtime }) {
         // it was based on and detect a brief that moved underneath it.
         const brief = briefRead(record.state)
         await recordBriefRead(runtime, exec, record.state)
+        const overview = args.view === 'overview' ? projectOverview(record.state, fresh) : null
         return { status: 'read', path: config.statePath, version: record.state.version, schema: record.state.schema,
           brief, migrationRequired: record.state.schema === 1, humanBrief: record.human, freshness: { ...fresh, evidenceCheckedAt: record.state.basis.evidenceCheckedAt },
-          ...(args.view === 'overview' ? { overview: projectOverview(record.state, fresh) } : {}),
+          ...(overview ? { overview, projectReview: overview.projectReview } : {}),
           readReport: readReport(record.state, fresh), warnings: validateState(record.state).warnings, persisted: false }
       } catch (error) { cache.delete(exec.agent?.session); return { status: 'error', path: config.statePath, message: `${error.code ?? 'GUIDE_ERROR'}: ${error.message}` } }
     },

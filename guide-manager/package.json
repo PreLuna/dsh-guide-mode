@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-guide-manager",
-  "version": "1.4.4",
+  "version": "1.4.7",
   "private": true,
   "type": "module",
   "description": "Product manager for the DSH guidance mode components with link-source migration, hard-interrupt recovery and cache rebuild",
@@ -82,7 +82,7 @@
       "@local/dsh-guide-preset": {
         "component": "preset",
         "contract": 1,
-        "version": "1.5.0"
+        "version": "1.6.2"
       },
       "@local/dsh-guide-shield": {
         "component": "shield",
@@ -97,7 +97,7 @@
       "@local/dsh-guide-panel": {
         "component": "panel",
         "contract": 1,
-        "version": "1.3.0"
+        "version": "1.4.2"
       },
       "@local/dsh-guide-sidebar-adapter": {
         "component": "sidebar",

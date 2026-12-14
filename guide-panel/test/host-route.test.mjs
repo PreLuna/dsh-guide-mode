@@ -186,7 +186,8 @@ const services = {
             session: {
               header: { origin: 'subagent', parentSession: 'session-a' },
               inheritedEventCount: 0,
-              snapshotEvents: () => [{ type: 'command/done', seq: 1 }],
+              snapshotEvents: () => [{ type: 'command/done', seq: 1, data: spec.prompt[0].text.includes('draft bad')
+                ? { kind: 'error', text: 'invalid draft' } : { kind: 'success', text: 'ok' } }],
             },
           },
         })
@@ -318,7 +319,7 @@ assert.equal(calls[0].provider, GUIDE_PROVIDER)
 assert.equal(calls[0].delivery, 'caller')
 assert.equal(calls[0].parent, parent)
 assert.equal(calls[0].agentPreset, GUIDE_PRESET, 'the child must be composed with the guidance preset')
-assert.match(calls[0].prompt[0].text, /guidance conversation/i)
+assert.match(calls[0].prompt[0].text, /之前的对话仅供参考/u)
 assert.match(calls[0].prompt[0].text, /我现在该用什么技能？/)
 
 
@@ -413,7 +414,7 @@ assert.equal(commandQuestionStart.status, 200, JSON.stringify(commandQuestionSta
 assert.equal(calls.at(-1).prompt[0].text, '/guide-mode discuss')
 assert.equal(commandQuestionStart.body.value.commandExecuted, true)
 assert.equal(prompts.length, 1)
-assert.match(prompts[0].content[0].text, /guidance conversation/i)
+assert.match(prompts[0].content[0].text, /之前的对话仅供参考/u)
 assert.match(prompts[0].content[0].text, /请解释当前状态/)
 assert.match(prompts[0].content[0].text, /第二行/)
 
@@ -421,6 +422,19 @@ const planStart = await post({ sessionId: 'session-a', question: '/guide-mode pl
 assert.equal(planStart.status, 200, JSON.stringify(planStart.body))
 assert.equal(calls.at(-1).prompt[0].text, '/guide-mode plan W1 做点事')
 assert.equal(prompts.length, 1, 'plan task text stays inside the command line')
+
+// A failed draft must not launch a follow-up. Preferences never enter slash commands.
+const beforeDraft = prompts.length
+const rejectedDraft = await post({ sessionId: 'session-a', question: '/guide-mode draft bad\nplease continue', explanation: 'learn' })
+assert.equal(rejectedDraft.status, 200, JSON.stringify(rejectedDraft.body))
+assert.equal(rejectedDraft.body.value.remainderError, 'invalid draft')
+assert.equal(prompts.length, beforeDraft)
+const goodDraft = await post({ sessionId: 'session-a', question: '/guide-mode draft {}\nplease explain', explanation: 'learn' })
+assert.equal(goodDraft.body.value.commandKind, 'success')
+assert.equal(calls.at(-1).prompt[0].text, '/guide-mode draft {}')
+assert.equal(prompts.length, beforeDraft + 1)
+assert.match(prompts.at(-1).content[0].text, /请分步解释/)
+assert.equal((await post({ sessionId: 'session-a', question: '/guide-mode draft ' + 'x'.repeat(4096) })).status, 400)
 
 // Client slash source route: a live guide child executes the line on itself.
 commandExecutions.length = 0

@@ -1,5 +1,6 @@
 import { defineTool } from '../define-tool.js'
-import { taskDigest } from '../runtime.js'
+import { digest, taskDigest } from '../runtime.js'
+import { actionsSchema, prepareScope } from './checkpoint-scope.js'
 
 /** Default options a checkpoint asks with; the caller may pass its own. */
 export const CHECKPOINT_OPTIONS = Object.freeze([
@@ -31,6 +32,7 @@ export function createAskTool({ ctx, config, runtime, store }) {
       allowCustom: { type: 'boolean', description: '是否允许“其他（自己写）”；默认 true' },
       customLabel: { type: 'string' },
       kind: { type: 'string', enum: ['decision', 'checkpoint'], description: 'checkpoint 需要 execute 授权' },
+      actions: actionsSchema,
     },
     output: {
       schema: { type: 'object', additionalProperties: true, properties: { status: { type: 'string', required: true } } },
@@ -56,6 +58,11 @@ export function createAskTool({ ctx, config, runtime, store }) {
       let record
       try {
         const run = runtime.stateFor(exec.agent.session)
+        const delegated = args.kind === 'checkpoint' && run.delegation?.scope === 'execute'
+        if (args.actions !== undefined && !delegated) {
+          throw new Error('GUIDE_CHECKPOINT_ACTIONS: 只有委托执行的检查点支持 actions。普通执行不会限制每回合的操作清单')
+        }
+        let scope
         if (args.kind === 'checkpoint') {
           // A checkpoint needs live execute authority: either the user's
           // `/guide-mode execute` grant or a standing execute delegation. It can
@@ -70,6 +77,12 @@ export function createAskTool({ ctx, config, runtime, store }) {
           if (!record.exists) return { ok: false, status: 'rejected', message: 'GUIDE_STATE_MISSING: 没有项目简报，无法核对检查点范围' }
           const workItemId = run.grant?.workItemId ?? run.delegation?.workItemId ?? ''
           runtime.requireMode(exec, record.state, workItemId, 'execute')
+          if (delegated) {
+            // Never fall back to a previous approval while waiting for a
+            // replacement, even if the bridge disappears or the user cancels.
+            if (run.checkpoint) await runtime.record(exec, state => ({ ...state, checkpoint: null }))
+            scope = prepareScope(exec.agent.session.header.cwd, workItemId, args.question, args.actions)
+          }
         }
         const service = typeof ctx?.get === 'function' ? ctx.get('guidePanelQuestions') : undefined
         if (service === undefined || typeof service.ask !== 'function'
@@ -82,7 +95,8 @@ export function createAskTool({ ctx, config, runtime, store }) {
               : '提问桥不可用（面板未加载或版本不匹配）；改为普通聊天提问，说明问题并在本轮结束，等待用户下一条消息。',
           }
         }
-        const options = Array.isArray(args.options) && args.options.length > 0
+        // A scoped "continue" must have the actual label, never a model alias.
+        const options = delegated ? CHECKPOINT_OPTIONS : Array.isArray(args.options) && args.options.length > 0
           ? args.options
           : args.kind === 'checkpoint' ? CHECKPOINT_OPTIONS : undefined
         const childId = exec.agent?.session?.header?.id
@@ -99,10 +113,10 @@ export function createAskTool({ ctx, config, runtime, store }) {
             parentSessionId: typeof exec.agent?.session?.header?.parentSession === 'string'
               ? exec.agent.session.header.parentSession : null,
             kind: args.kind ?? 'decision',
-            question: args.question,
+            question: scope?.text ?? args.question,
             options,
-            allowCustom: args.allowCustom !== false,
-            customLabel: args.customLabel,
+            allowCustom: !delegated && args.allowCustom !== false,
+            customLabel: delegated ? undefined : args.customLabel,
             timeoutMs: config.askTimeoutMs,
           })
         } finally {
@@ -131,7 +145,7 @@ export function createAskTool({ ctx, config, runtime, store }) {
           || answer.status === 'skipped' || answer.status === 'timeout' || answer.status === 'aborted')
         const lastAsk = {
           questionId: answer.questionId ?? null,
-          question: args.question,
+          question: delegated ? '委托执行检查点' : args.question,
           kind: args.kind ?? 'decision',
           status: answer.status,
           choiceId: answer.choiceId ?? null,
@@ -179,13 +193,21 @@ export function createAskTool({ ctx, config, runtime, store }) {
             const latest = await store.read(exec)
             const workItemId = run.grant?.workItemId ?? run.delegation?.workItemId ?? ''
             if (!latest.exists) throw new Error('GUIDE_STATE_MISSING: 没有项目简报，无法记录检查点')
+            runtime.requireMode(exec, latest.state, workItemId, 'execute')
             const nextCheckpoint = {
               turnSeq: run.turnSeq,
               workItemId,
               digest: taskDigest(latest.state, workItemId),
+              ...(scope ? { actions: scope.hashes } : {}),
               at: new Date().toISOString(),
             }
-            await runtime.record(exec, state => ({ ...state, lastAsk, checkpoint: nextCheckpoint }))
+            await runtime.record(exec, state => {
+              if (cancelled || exec.signal?.aborted || state.mode !== 'execute' || state.paused
+                || state.turnSeq !== run.turnSeq || digest(state.delegation ?? state.grant) !== digest(run.delegation ?? run.grant)) {
+                throw new Error('等待期间授权或回合已变化')
+              }
+              return { ...state, lastAsk, checkpoint: nextCheckpoint }
+            })
             result.checkpoint = nextCheckpoint
           } catch (error) {
             result.ok = false

@@ -159,7 +159,8 @@ test('standing execute needs a continue checkpoint for each turn of side effects
   assert.equal(shell.status, 'guarded')
   assert.match(shell.message, /GUIDE_CHECKPOINT_REQUIRED/)
 
-  const pending = h.call('guide_ask', { kind: 'checkpoint', question: '继续吗？' })
+  const actions = [{ tool: 'write', path: 'app.js' }]
+  const pending = h.call('guide_ask', { kind: 'checkpoint', question: '继续吗？', actions })
   await new Promise(resolve => setTimeout(resolve, 0))
   bridge.answer({ status: 'answered', choiceId: 'continue' })
   const continued = await pending
@@ -177,7 +178,7 @@ test('standing execute needs a continue checkpoint for each turn of side effects
   assert.match(next.message, /GUIDE_CHECKPOINT_REQUIRED/)
   assert.equal((await h.call('pwsh', { command: 'echo again' })).status, 'guarded')
 
-  const again = h.call('guide_ask', { kind: 'checkpoint', question: '还继续吗？' })
+  const again = h.call('guide_ask', { kind: 'checkpoint', question: '还继续吗？', actions })
   await new Promise(resolve => setTimeout(resolve, 0))
   bridge.answer({ status: 'answered', choiceId: 'stop' })
   const stopped = await again

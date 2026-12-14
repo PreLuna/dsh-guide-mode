@@ -13,7 +13,7 @@ export function renderIndexScope(indexedCount, workItemId) {
 
 export function renderReadReport(report) {
   const files = report.fileEvidence
-  return [`本次只读计算：${report.computedAt ?? '时间未提供'}；${files ? `可比较文件证据 ${files.checkedCount}/${files.indexedCount}${files.unavailableCount ? `，另有 ${files.unavailableCount} 项未能核对` : ''}；` : ''}未追溯完整原始回执历史。`,
+  return [`本次只读计算：${report.computedAt ?? '时间未提供'}；${files && !files.indexedCount && !files.unavailableCount ? '没有绑定可比对的文件，以实际验收记录为准。' : files ? `可比较文件证据 ${files.checkedCount}/${files.indexedCount}${files.unavailableCount ? `，另有 ${files.unavailableCount} 项未能核对` : ''}；` : ''}未追溯完整原始回执历史。`,
     `项目保存的证据检查时间：${report.recordedEvidenceCheckedAt ?? '未登记'}；本次未写回核查时间或观察覆盖。`,
     renderIndexScope(report.indexedCount, report.workItemId)].join('\n')
 }

@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-guide-preset",
-  "version": "1.5.0",
+  "version": "1.6.2",
   "private": true,
   "type": "module",
   "description": "Guidance mode preset: project-companion persona plus a preset-scoped .guide/PROJECT.md adapter.",

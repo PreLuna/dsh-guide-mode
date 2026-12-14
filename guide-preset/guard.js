@@ -4,6 +4,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { USER_SKILLS, CONSENT_SKILLS } from './engine/skill-policy.js'
 import { SELECTED_BMAD, taskDigest } from './runtime.js'
 import { capture as captureSnapshot } from './snapshot.js'
+import { matchesScope } from './tools/checkpoint-scope.js'
 import { isProtectedSearchRoot, isSkillPath, loadedSkillCovers } from './skill-access.js'
 
 const READ_TOOLS = new Set(['read', 'read_image', 'glob', 'grep', 'ls', 'list_directory', 'web_search', 'web_fetch', 'web', 'search', 'fetch', 'ask_user_question'])
@@ -119,7 +120,10 @@ export function createGuideGuard({ cache, runtime, config }) {
       if (checkpoint?.workItemId === workItemId && checkpoint?.turnSeq === run.turnSeq) {
         try { valid = checkpoint.digest === taskDigest(state, workItemId) } catch { valid = false }
       }
-      if (!valid) return 'GUIDE_CHECKPOINT_REQUIRED: 请先用 guide_ask(kind=checkpoint) 取得用户继续确认'
+      if (!valid) return 'GUIDE_CHECKPOINT_REQUIRED: 请用 guide_ask(kind=checkpoint) 列出 actions 并取得用户继续确认'
+      if (!matchesScope(checkpoint, session.header.cwd, name, exec.arguments)) {
+        return 'GUIDE_CHECKPOINT_SCOPE: 工具、目标文件或命令不在本轮确认范围内。请用 guide_ask(kind=checkpoint) 更新 actions 后重新确认'
+      }
     }
     // --- end W6 per-turn checkpoint ---
     if (shell) return undefined // An explicit execute grant permits shell; host sandbox/approval still applies.

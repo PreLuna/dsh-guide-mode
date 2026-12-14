@@ -49,7 +49,7 @@ try {
       await runtime.saveManifest(profile, manifest)
       const preset = JSON.parse(readFileSync(join(previousPreset, 'package.json'), 'utf8'))
       const bmad = JSON.parse(readFileSync(join(profile, 'node_modules/dsh-bmad-method/package.json'), 'utf8'))
-      if (preset.version !== '1.5.0' || bmad.version !== '0.2.6') throw new Error('Installed version mismatch')
+      if (preset.version !== JSON.parse(readFileSync(new URL('../guide-preset/package.json', import.meta.url), 'utf8')).version || bmad.version !== '0.2.6') throw new Error('Installed version mismatch')
       runtime.checkManifest(preset)
       const outcome = { status: 'installed-awaiting-restart', profile, backup, preset: preset.version, bmad: bmad.version,
         openspec: '2.2.0', artifactSha256: sha256, before: Object.fromEntries(PROFILE_FILES.map(name => [name, before[name] ? hash(before[name]) : null])),

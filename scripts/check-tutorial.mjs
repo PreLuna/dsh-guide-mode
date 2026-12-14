@@ -113,7 +113,7 @@ async function checkLongReview(cwd) {
   assert.equal(h.state().delegation,null)
   await send('delegate execute W3')
   assert.equal((await h.call('write',{file_path:path})).status,'guarded')
-  assert.equal((await h.call('guide_ask',{kind:'checkpoint',question:'新建长评示例.md，继续吗？'})).status,'answered')
+  assert.equal((await h.call('guide_ask',{kind:'checkpoint',question:'新建长评示例.md，继续吗？',actions:[{tool:'write',path}]})).status,'answered')
   assert.equal((await h.call('write',{file_path:path})).status,'admitted')
   writeFileSync(join(cwd,path),'《小王子》\n随手记：狐狸让我想起老朋友。\n读书会：小王子告别狐狸时，我想起毕业那天。我们也约好了以后再见。')
   await send('accept W3 C1')
