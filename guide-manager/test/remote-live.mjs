@@ -12,12 +12,22 @@ const publicSource = process.argv.includes('--public')
 if (!publicSource && !process.env.DSH_GUIDE_GITHUB_TOKEN) throw Error('read-credential-required')
 mkdirSync(output, { recursive: true })
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const managerRoot = join(root, 'guide-manager'), host = readJson(join(managerRoot, 'package.json')).dshGuide.host
+const managerRoot = join(root, 'guide-manager')
+const { host, components: expected } = readJson(join(managerRoot, 'package.json')).dshGuide
 const sourceConfig = { schema: 1, provider: 'github', owner: 'PreLuna', repo: 'dsh-guide-mode', channel: 'stable', tokenEnv: 'DSH_GUIDE_GITHUB_TOKEN' }
 if (publicSource) sourceConfig.access = 'public'
 const profile = { dir: join(output, 'profile'), name: 'remote-read', installAnchor: 'isolated-not-executed' }
 writeJson(join(profile.dir, 'package.json'), { private: true, dependencies: {}, dsh: { profile: { bundles: [] } } })
-const state = { profile, pending: { present: false }, host: { verified: true, dsh: { match: true }, cordis: { match: true }, betterSidebar: { match: true }, artifacts: { verified: true } }, components: COMPONENTS.map((c) => ({ ...c, installed: false, version: null, expectedVersion: '1.1.0', expectedContract: 1 })) }
+const state = {
+  profile, pending: { present: false },
+  host: { verified: true, dsh: { match: true }, cordis: { match: true }, betterSidebar: { match: true }, artifacts: { verified: true } },
+  // Use the manager's independent requirements, never the downloaded catalog as its own oracle.
+  components: COMPONENTS.map((c) => {
+    const spec = expected[c.package]
+    assert.equal(spec?.component, c.key, `missing or mismatched manager component: ${c.package}`)
+    return { ...c, installed: false, version: null, expectedVersion: spec.version, expectedContract: spec.contract }
+  }),
+}
 const calls = [], assertions = []
 const fetchImpl = async (address, options) => {
   const url = new URL(address)
@@ -44,6 +54,7 @@ try {
   assert.equal(ready.progress.total, 1)
   if (publicSource) assert.equal(assetCalls(), 1)
   const plan = remote.plan(ready.id, state)
+  if (plan.blockers.length) console.error('Install plan blocked:', plan.blockers)
   assert.deepEqual(plan.blockers, [])
   assert.deepEqual(plan.entries.map((e) => e.key), ['goal'])
   assert.deepEqual(profileSnapshot(profile.dir), before)
