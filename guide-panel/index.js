@@ -82,11 +82,7 @@ const CREATE_TIMEOUT_MS = 120_000
  * history precedes it; the boundary between the two is this text, so the
  * model must not treat the inherited turns as its own task.
  */
-const GUIDE_PREAMBLE = `The guidance conversation starts here.
-
-Everything before this message is the inherited history of the parent conversation: what the user asked, what the coding agent did, and what is still open. Treat it as reference context, not as your task.
-
-The user's question:`;
+const GUIDE_PREAMBLE = '只回答下面的问题，之前的对话仅供参考。'
 
 /** Structural, defensive reads: the services may be absent on other hosts. */
 function serviceOf(ctx, name) {
@@ -449,6 +445,7 @@ async function runRuntimeProbe(ctx, identity, questions, payload) {
     runtimes[childId] = {
       level,
       mode: typeof state?.mode === 'string' ? state.mode : 'discuss',
+      workItemId: state?.grant?.workItemId ?? state?.delegation?.workItemId ?? null,
       scope: typeof state?.delegation?.scope === 'string' ? state.delegation.scope : null,
       paused,
       waiting,
@@ -705,6 +702,17 @@ async function startThread(ctx, presetId, limits, shield, identity, payload) {
   if (sessionId === '') throw new Error('缺少会话 id：无法确定要继承哪一个会话的上下文')
   if (question === '') throw new Error('缺少问题：请先写下你想让指导对话判断什么')
   const commandStart = splitStartInput(question)
+  // Presentation preferences only travel with natural-language messages.
+  // Never append them to a slash command or change the grant it requests.
+  const preference = payload?.explanation === 'learn'
+    ? '请分步解释理由和检验方式，遇到术语先用日常语言说明。'
+    : payload?.explanation === 'brief'
+      ? '请简短说明结果、风险和需要我决定的事。'
+      : payload?.explanation === 'together'
+        ? '请说明取舍，给出推荐，再和我一起推进。'
+        : ''
+  const promptText = text => [GUIDE_PREAMBLE, text, preference].filter(Boolean).join('\n')
+  if (commandStart && commandStart.commandLine.length > MAX_COMMAND_CHARS) throw requestError(400, '命令过长，请缩短内容')
   const agents = serviceOf(ctx, 'agents')
   if (typeof agents?.get !== 'function') throw new Error('会话服务不可用，暂时无法创建指导对话')
   const parent = agents.get(sessionId)
@@ -738,7 +746,7 @@ async function startThread(ctx, presetId, limits, shield, identity, payload) {
       // preamble, or it would no longer be a command line.
       prompt: [{
         type: 'text',
-        text: commandStart === undefined ? `${GUIDE_PREAMBLE}\n${question}` : commandStart.commandLine,
+        text: commandStart === undefined ? promptText(question) : commandStart.commandLine,
       }],
       signal: AbortSignal.timeout(CREATE_TIMEOUT_MS),
       // The guidance conversation is not a task the parent waits for: no
@@ -795,12 +803,22 @@ async function startThread(ctx, presetId, limits, shield, identity, payload) {
     result.remainderError = '命令未在时限内完成：请确认 guide preset 已更新到本快照后重试'
     return result
   }
+  result.commandKind = commandDone.data?.kind ?? null
+  result.commandText = commandDone.data?.text ?? null
+  if (result.commandKind === 'error') {
+    result.remainderError = result.commandText || '命令失败，未发送后续问题'
+    return result
+  }
+  if (/^\/guide-mode\s+draft\s/u.test(commandStart.commandLine) && result.commandKind !== 'success') {
+    result.remainderError = '未确认建档结果，请刷新简报并检查指导预设版本。'
+    return result
+  }
   if (commandStart.remainder !== '') {
     try {
       await subagents.prompt({
         childSessionId: started.childId,
         requestId: `guide-start-${randomUUID()}`,
-        content: [{ type: 'text', text: `${GUIDE_PREAMBLE}\n${commandStart.remainder}` }],
+        content: [{ type: 'text', text: promptText(commandStart.remainder) }],
         delivery: 'queue',
       }, AbortSignal.timeout(30_000))
     } catch (error) {

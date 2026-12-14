@@ -26,7 +26,10 @@ window.__ModuleLoader__.load({
       legacyCleanFailed: '部分旧页签暂时无法关闭，请稍后重试。',
       compatibilityUnavailable: '指导面板暂不可用，请重启宿主或恢复支持的版本。',
       description: '在侧栏开一个继承当前上下文的指导对话，判断下一步该用什么技能',
-      intro: '指导对话是当前会话的子会话，用「指导模式」preset 运行：它继承已完成轮次的历史，可以提供建议，也可以按你的要求执行修改。开在右侧栏，和主对话并排看。',
+      weekGoal:'列出周一到周日每天的学习任务、预计时长和可勾选的完成标记。',
+      weekCheck:'我能找到七天的任务和时长，试做周一第一步并勾选完成。',
+      reuse:'汇总已有确认', again:'重新确认', verifyHere:'授权验证', revoke:'收回授权', renew:'重新委托', loadingBrief:'正在读取简报。若长时间没有结果，请点刷新。', confirmed:'已核实', verifyInfo:'授权验证只用于核对工作项和记录结果，不授权任意写文件。',
+      intro: '写下目标，先看草案，再决定要不要让指导动手。输入框的权限是客户端上限，指导对话默认只读，每条对话单独授权。',
       goalNative: 'goal 兼容层当前使用原等待行为，运行中的指导仍可能推迟 goal 续轮。',
       goalAbsent: 'goal 兼容层尚未启用，运行中的指导可能推迟 goal 续轮。',
       shieldPartial: '结算防护只部分生效：部分父会话的方法无法包装，指导结算可能仍进入主对话。',
@@ -71,8 +74,8 @@ window.__ModuleLoader__.load({
       taskSectionOpenPanel: '打开指导面板',
       taskSectionOpening: '打开中…',
       retry: '重试',
-      startHint: '开始框可输入普通问题，或 /guide-mode …：会在新指导对话中执行命令；命令后同一行（discuss/pause）或后续行会作为后续问题。',
-      composerHint: '在指导对话的输入框直接发送 /guide-mode …（例如 /guide-mode discuss）；宿主会执行命令并显示命令记录，不经过模型。',
+      startHint: '直接写问题即可。新对话从只读讨论开始。',
+      composerHint: '在对应对话下点「收回授权」，即可回到只读讨论。',
       projectInvalid: '项目简报存在，但状态块无法解析（GUIDE_STATE_INVALID）；请先从 git 或备份恢复，或删除该文件后重新建档，再从面板授权。',
       projectUnreadable: '项目简报暂时无法读取。',
       projectTooLarge: '项目简报超过 2 MiB，已拒绝读取。',
@@ -84,12 +87,12 @@ window.__ModuleLoader__.load({
       wizardCreate: '一键创建项目简报',
       wizardCreating: '正在创建项目简报…',
       wizardDiscuss: '先讨论',
-      wizardHint: '创建走现有的 /guide-mode setup 命令：仍由这次真人点击发起，不新增授权入口。',
+      wizardHint: '草案可修改，确认后才建档。建档不授权执行。',
       authTitle: '按工作项推进',
-      authIntro: '选择工作项，用现有 /guide-mode 命令讨论、规划、执行或暂停。命令本身才是授权依据，面板不会替命令宣布成功。',
+      authIntro: '选好工作项后，点「委托执行」并告诉指导要做什么。拿到成果后亲自试用，再展开「核对验收」。',
       authSelectLabel: '工作项',
-      authNoItems: '项目简报里还没有工作项；先在指导对话里用 /guide-mode add 建立工作包。',
-      authSummaryHint: '面板只读取简报摘要；规划和执行前，命令会重新读取并完整校验，简报有问题时这两个命令会拒绝并说明原因。',
+      authNoItems: '点击「新建工作项」，写下第一步。',
+      authSummaryHint: '修改标准后请重新核对并授权。',
       authVersion: '简报版本',
       briefReadTag: '读 v',
       itemNew: '新建工作项',
@@ -100,7 +103,58 @@ window.__ModuleLoader__.load({
       itemWhy: '为什么做',
       itemCompletion: '完成标准',
       itemAcceptance: '验收条目',
-      itemAcceptanceHint: '每行：node-test 路径 / npm-test 脚本 / user 文本',
+      itemAcceptanceHint: '每条填写一项可检查的要求。',
+      learn: '带我学习',
+      together: '一起做',
+      brief: '简洁汇报',
+      draftStart: '预览首项草案',
+      draftConfirm: '确认建档并讨论',
+      draftWhy: '先完成可检查的最小成果。',
+      draftCompletion: '交付可打开的成果，写清第一步怎么做和做完会看到什么。',
+      draftCheck: '针对“{result}”，我能独立找到成果，按说明完成第一步并说出实际结果。',
+      draftRequired: '请填完整草案再确认。',
+      draftPrompt: '请读简报，用实例解释第一步和检查方法。只讨论。',
+      readingCompletion: '说明包含书名和心得示例，写清保存与找回步骤。',
+      readingCheck: '我能独立写下书名和心得，再次打开后能找回记录。',
+      timeCompletion: '完成一次计时，显示这次学习时长。',
+      timeCheck: '我已实际计时，停止后显示的时长与经过时间相符。',
+      summaryReview: '证据需要复查，请重读变更并补充证据。',
+      summaryPlan: '请先补齐完成标准和验收条目。',
+      summaryWait: '先核对阻塞原因、范围或前置条件。',
+      summaryCheck: '请核对证据，缺失的测试需要实际运行。',
+      summaryEnd: '本项已验证，可以结束。需要新成果时再添加工作项。',
+      summaryApply: '先讨论做法，决定写文件时再授权执行。',
+      progress: '简报中已验证',
+      refreshBrief: '刷新简报',
+      acceptTitle: '核对验收',
+      acceptAction: '我已核实，确认并汇总',
+      acceptHint: '只确认自己试过的内容。只读时先保存确认，再授权验证并汇总。',
+      acceptTest: '请指导实际运行绑定的测试。',
+      acceptThread: '验收对话',
+      acceptNew: '新指导对话（只登记）',
+      acceptPending: '请刷新简报并核对对话中的命令结果。',
+      criterionUser: '我来确认',
+      criterionReview: '审查',
+      criterionNode: 'Node 测试文件',
+      criterionNpm: 'npm 测试脚本',
+      criterionAdd: '添加验收条目',
+      criterionRemove: '移除',
+      criterionText: '怎样算通过？',
+      criterionBinding: '测试文件路径或脚本名',
+      criterionRequired: '必需',
+      criterionInvalid: '请核对验收说明和测试绑定。',
+      limitStatus: '请在对话中核对当前权限。',
+      limitStale: '简报版本已变，先重新核对权限。',
+      limitDiscuss: '只读讨论',
+      limitPlan: '可更新简报和规划文件',
+      limitVerify: '可规划和运行绑定测试',
+      limitExecute: '可能修改文件或运行终端命令',
+      limitDelegated: '原委托可能仍有效',
+      limitCheckpoint: '每轮写入或运行终端前需核对操作清单',
+      recoverDraft: '简报有变化，请保留草稿、刷新后重新核对。',
+      recoverTests: '先看第一次失败的原因和变更，再决定是否重新授权。',
+      recoverAuth: '请核对当前对话、工作项和授权。',
+      recoverCheck: '请指导按实际路径和命令重新申请检查点。',
       itemPreview: '预览变更',
       itemConfirm: '确认写入',
       itemCancel: '取消',
@@ -117,10 +171,10 @@ window.__ModuleLoader__.load({
       authDelegatePlan: '委托规划',
       authDelegateVerify: '委托验证',
       authDelegateExecute: '委托执行（可能写代码）',
-      authDelegateHint: '规划/验证可自回基文档字段；执行不回基，可能改代码；归档才硬收权',
+      authDelegateHint: '点「重新委托」可在原对话继续，点「收回授权」可停止委托。每轮写入前还要核对清单。',
       authDelegateExisting: '已有该工作项同作用域的委托对话，已打开原对话。',
       authDelegateConfirmTitle: '确认委托执行（可能写代码）',
-      authDelegateExecuteWarn: '委托执行可能修改代码；面板不保存任何授权，命令才是授权依据。',
+      authDelegateExecuteWarn: '只授权本工作项，可以写文件或运行命令。每轮操作前仍要核对清单。',
       authDelegateConfirmSend: '确认委托',
       authStatusTodo: '待开始',
       authStatusDoing: '进行中',
@@ -130,7 +184,7 @@ window.__ModuleLoader__.load({
       authStatusDeferred: '暂缓',
       authReasonNoItem: '先选择一个工作项',
       authReasonDeferred: '工作项已暂缓；先用 /guide-mode resume 恢复',
-      authReasonVerified: '该工作项已验证，不能建立 standing 委托',
+      authReasonVerified: '该工作项已验证，无需再委托。',
       authReasonBlocked: '工作项处于阻塞状态',
       authReasonPreconditions: '前置条件未满足',
       authReasonFuture: '该工作项属于后续目标',
@@ -172,6 +226,9 @@ window.__ModuleLoader__.load({
       legacyCleanFailed: 'Some old tabs could not be closed. Please retry later.',
       compatibilityUnavailable: 'Guidance is unavailable. Restart the Host or restore a supported version.',
       description: 'Open a guidance conversation beside this one, inheriting its context',
+      weekGoal:'List a task, a duration and a checkbox for each day of the week.',
+      weekCheck:'I found all seven tasks and durations, tried Monday’s first step and checked it off.',
+      reuse:'Verify existing confirmation',again:'Confirm again',verifyHere:'Authorize verification',revoke:'Revoke access',renew:'Renew delegation',loadingBrief:'Reading the brief. Refresh if it does not appear.',confirmed:'Confirmed',verifyInfo:'Verification grants checks and recording results only.',
       intro: 'A guidance conversation inherits completed turns and uses the Guidance preset. It can advise or make changes when you request them. It opens beside the main conversation.',
       goalNative: 'Goal compatibility is using the original wait behavior. Running guidance may delay goal continuation.',
       goalAbsent: 'Goal compatibility is not enabled. Running guidance may delay goal continuation.',
@@ -230,7 +287,7 @@ window.__ModuleLoader__.load({
       wizardCreate: 'Create project brief',
       wizardCreating: 'Creating the project brief…',
       wizardDiscuss: 'Discuss first',
-      wizardHint: 'Creation still goes through the existing /guide-mode setup command: this click starts it, and no new authorization path is added.',
+      wizardHint: 'Edit before confirming. Creation grants no execution rights.',
       authTitle: 'Proceed by work item',
       authIntro: 'Pick a work item and use the existing /guide-mode commands to discuss, plan, execute or pause. The command is the authority; the panel never claims a grant succeeded on its own.',
       authSelectLabel: 'Work item',
@@ -246,7 +303,58 @@ window.__ModuleLoader__.load({
       itemWhy: 'Why',
       itemCompletion: 'Completion criteria',
       itemAcceptance: 'Acceptance criteria',
-      itemAcceptanceHint: 'One line each: node-test path / npm-test script / user text',
+      itemAcceptanceHint: 'Enter one check per row.',
+      learn: 'Teach me',
+      together: 'Work together',
+      brief: 'Brief updates',
+      draftStart: 'Preview first task',
+      draftConfirm: 'Create and discuss',
+      draftWhy: 'Start with a small result I can check.',
+      draftCompletion: 'Show a working example of {task}.',
+      draftCheck: 'I tried it and confirmed {result}.',
+      draftRequired: 'Fill in all fields before confirming.',
+      draftPrompt: 'Read the brief and explain the first step and how to check it. Discuss only.',
+      readingCompletion: 'Show a book title, notes and how to save and reopen them.',
+      readingCheck: 'I saved and reopened a title and my notes.',
+      timeCompletion: 'Time one study session and show the duration.',
+      timeCheck: 'I timed a session and checked its duration.',
+      summaryReview: 'Review changes and refresh evidence.',
+      summaryPlan: 'Add completion and acceptance criteria.',
+      summaryWait: 'Check scope and prerequisites first.',
+      summaryCheck: 'Review evidence and run missing tests.',
+      summaryEnd: 'Verified on record. Try the result before continuing.',
+      summaryApply: 'Discuss the approach before granting execution.',
+      progress: 'Verified on record',
+      refreshBrief: 'Refresh brief',
+      acceptTitle: 'Review checks',
+      acceptAction: 'Confirm this check and verify',
+      acceptHint: 'Confirm only what you checked. Full verification requires permission.',
+      acceptTest: 'Ask the guide to run the bound test.',
+      acceptThread: 'Verification thread',
+      acceptNew: 'New thread (record only)',
+      acceptPending: 'Refresh and check the command result in the thread.',
+      criterionUser: 'Manual',
+      criterionReview: 'Review',
+      criterionNode: 'Node test file',
+      criterionNpm: 'npm test script',
+      criterionAdd: 'Add check',
+      criterionRemove: 'Remove',
+      criterionText: 'Expected result',
+      criterionBinding: 'Test path or script',
+      criterionRequired: 'Required',
+      criterionInvalid: 'Check the criterion and its binding.',
+      limitStatus: 'Check current permissions in the thread.',
+      limitStale: 'Brief changed. Recheck permissions.',
+      limitDiscuss: 'Read only',
+      limitPlan: 'Brief and planning files',
+      limitVerify: 'Planning and bound tests',
+      limitExecute: 'May edit files or run commands',
+      limitDelegated: 'Delegation may remain active',
+      limitCheckpoint: 'Check the action list each turn',
+      recoverDraft: 'Keep the draft and refresh before trying again.',
+      recoverTests: 'Inspect the first failure before authorizing again.',
+      recoverAuth: 'Check thread, task and permission.',
+      recoverCheck: 'Request a new checkpoint for the exact paths and commands.',
       itemPreview: 'Preview change',
       itemConfirm: 'Confirm write',
       itemCancel: 'Cancel',
@@ -263,7 +371,7 @@ window.__ModuleLoader__.load({
       authDelegatePlan: 'Delegate planning',
       authDelegateVerify: 'Delegate verification',
       authDelegateExecute: 'Delegate execution (may write code)',
-      authDelegateHint: 'Plan/verify delegates may write the brief fields back themselves; execute does not and may modify code; only archiving hard-revokes.',
+      authDelegateHint: 'Delegated execution may modify code. Send /guide-mode discuss to revoke.',
       authDelegateExisting: 'A delegation conversation for this work item and scope already exists; opened it.',
       authDelegateConfirmTitle: 'Confirm delegated execution (may write code)',
       authDelegateExecuteWarn: 'Delegated execution may modify code. The panel stores no authority; the command is the authority.',
@@ -695,7 +803,7 @@ window.__ModuleLoader__.load({
         try {
           right.openResource(chatAddress(parentSessionId, childSessionId), {
             kind: 'subagentchat',
-            preferNewPane: true,
+            preferNewPane: false,
           })
           return true
         } catch {
@@ -1018,32 +1126,100 @@ window.__ModuleLoader__.load({
       return t(AUTH_REASON_KEYS[code] ?? AUTH_REASON_KEYS['not-allowed'])
     }
 
-    /** Format acceptance criteria for the panel editor. */
-    function acceptanceLinesFor(item) {
-      const rows = Array.isArray(item?.acceptanceCriteria) ? item.acceptanceCriteria : []
-      return rows.map(criterion => {
-        if (criterion?.check?.kind === 'node-test') return `node-test ${criterion.check.path ?? ''}`.trim()
-        if (criterion?.check?.kind === 'npm-test') return `npm-test ${criterion.check.script ?? ''}`.trim()
-        return `user ${criterion?.text ?? ''}`.trim()
-      }).join('\n')
+    function criterionRows(items = []) {
+      return items.map(c => ({ id:c.id, text:c.text, required:c.required !== false,
+        type:c.method === 'test' ? c.check?.kind : c.method, binding:c.check?.path ?? c.check?.script ?? '' }))
+    }
+    function addCriterion({rows, originalAcceptance = []}) {
+      const ids = new Set([...rows, ...originalAcceptance].map(c => c.id))
+      let i = 1
+      while (ids.has('C' + i)) i++
+      return [...rows, {id:'C' + i, text:'', required:true, type:'user', binding:''}]
+    }
+    const criterionTypes = { user:'criterionUser', review:'criterionReview', 'node-test':'criterionNode', 'npm-test':'criterionNpm' }
+    function criterionValue(entry, t) {
+      const { id, type, required } = entry
+      const text = entry.text.trim()
+      const binding = entry.binding.trim()
+      if (!text || !Object.hasOwn(criterionTypes, type)
+        || (type === 'node-test' && !/\.(?:test|spec)\.[cm]?js$/.test(binding))
+        || (type === 'npm-test' && !/^test(?::[a-zA-Z0-9_-]+)?$/.test(binding))) {
+        throw new Error(id + ' · ' + t('criterionInvalid'))
+      }
+      if (type === 'review' || type === 'user') return { id, text, method:type, required }
+      const check = type === 'node-test' ? {kind:type,path:binding} : {kind:type,script:binding}
+      return { id, text, method:'test', required, check }
     }
 
-    /** Convert the editor's line format into schema criteria; no IO. */
-    function criteriaFromLines(text, original = []) {
-      const rows = String(text ?? '').split(/\r?\n/u).map(line => line.trim()).filter(Boolean)
-      const max = original.reduce((value, criterion) => {
-        const number = /^C(\d+)$/u.exec(criterion?.id ?? '')
-        return number === null ? value : Math.max(value, Number(number[1]))
-      }, 0)
-      return rows.map((line, index) => {
-        const previous = original[index]
-        const id = previous?.id ?? `C${max + index + 1}`
-        const node = /^node-test\s+(.+)$/u.exec(line)
-        if (node !== null) return { id, text: previous?.method === 'test' ? previous.text : `运行 ${node[1]}`, method: 'test', required: previous?.required !== false, check: { kind: 'node-test', path: node[1] } }
-        const npm = /^npm-test\s+(.+)$/u.exec(line)
-        if (npm !== null) return { id, text: previous?.method === 'test' ? previous.text : `运行 npm ${npm[1]}`, method: 'test', required: previous?.required !== false, check: { kind: 'npm-test', script: npm[1] } }
-        return { id, text: line.replace(/^user\s+/u, ''), method: 'user', required: previous?.required !== false }
-      })
+    function firstDraft(goal, t) {
+      const lines = goal.split(/[。！？!?；;\n]+/u).map(line => line.trim()).filter(Boolean)
+      const field = pattern => lines.map(line => pattern.exec(line)?.[1]?.trim()).find(Boolean)
+      const first = field(/^(?:第一步|首项|first step)\s*[：:]?\s*(.+)/iu)
+        ?? field(/(?:^|[，,])\s*(?:我想)?先(?!生)(?:做一下)?\s*(.+)/u)
+        ?? field(/^(?:目标|项目目标|goal)\s*[：:]\s*(.+)/iu)
+        ?? lines[0] ?? goal
+      const action = first.split(/[，,]\s*再(?=.+)/u, 1)[0].replace(/^(?:我想要?|我要|请帮我|帮我)\s*/u, '').trim()
+      const title = Array.from(action || first).slice(0, 96).join('')
+      const reading = /读书|书评|阅读记录|reading (?:note|log)/iu.test(title)
+      const weekly = /每周.*学习|学习.*周计划|一周.*学习|周学习计划|weekly study/iu.test(title)
+      const timer = /学习计时|学习时长|记录.*学习时间|study timer/iu.test(title)
+      const completion = field(/^(?:完成标准|完成条件|definition of done)\s*[：:]?\s*(.+)/iu)
+      const completionCriteria = completion ?? (weekly ? t('weekGoal') : reading ? t('readingCompletion') : timer ? t('timeCompletion')
+        : t('draftCompletion').replace('{task}', () => title))
+      const acceptance = field(/^(?:验收(?:条目|标准|方式)?|acceptance)\s*[：:]?\s*(.+)/iu)
+        ?? (!completion && weekly ? t('weekCheck') : !completion && reading ? t('readingCheck') : !completion && timer ? t('timeCheck')
+          : t('draftCheck').replace('{result}', () => completion || title))
+      return {title, why:t('draftWhy'), completionCriteria, acceptance}
+    }
+
+    function draftLine(goal, draft, t) {
+      const clean = value => value.trim().replace(/[\r\n\t]+/g, ' ')
+      if (![goal,draft.title,draft.why,draft.completionCriteria,draft.acceptance].every(value => clean(value))) throw new Error(t('draftRequired'))
+      const item = {
+        title: clean(draft.title), why: clean(draft.why), completionCriteria: clean(draft.completionCriteria),
+        acceptanceCriteria: [{id:'C1',method:'user',required:true,text:clean(draft.acceptance)}],
+      }
+      const line = '/guide-mode draft ' + JSON.stringify({ goal:clean(goal), item })
+      if (line.length > 4096) throw new Error(t('itemTooLong'))
+      return line
+    }
+
+    function summaryStep(item) {
+      if (['stale','needs-review'].includes(item.verification)) return 'summaryReview'
+      if (item.status === 'verified') return 'summaryEnd'
+      if (!item.executeAllowed) return 'summaryWait'
+      if (!item.completionCriteria?.trim() || !item.acceptanceCriteria?.some(entry => entry.required !== false)) return 'summaryPlan'
+      return item.status === 'done' ? 'summaryCheck' : 'summaryApply'
+    }
+    function acceptLine(project, id, criterionId, renew = false) {
+      if (!Number.isSafeInteger(project?.version) || project.version < 1 || !/^[a-zA-Z][\w-]*$/.test(id)
+        || !/^[a-zA-Z][\w-]*$/.test(criterionId)) return ''
+      const entry = projectItem(project,id)?.acceptanceCriteria?.find(c => c.id === criterionId)
+      if (entry?.method !== 'review' && entry?.method !== 'user') return ''
+      return '/guide-mode accept ' + id + ' ' + criterionId + ' --version ' + project.version + ' --verify' + (entry.recorded && !renew ? ' --reuse' : '')
+    }
+    function accessLabel(info) {
+      if (!info) return 'limitStatus'
+      if (info.paused) return 'pausedTag'
+      if (info.scope) return AUTH_LEVEL_KEYS[info.level] ?? 'limitStatus'
+      return {discuss:'authDiscuss',plan:'authPlan',verify:'limitVerify',execute:'authExecute'}[info.mode] ?? 'limitStatus'
+    }
+    function accessNotes(info, version) {
+      if (!info) return ['limitStatus']
+      const notes = []
+      if (Number.isSafeInteger(info.briefVersion) && Number.isSafeInteger(version) && info.briefVersion !== version) notes.push('limitStale')
+      if (info.paused) notes.push('pausedTag')
+      else if (!notes.length) notes.push(({discuss:'limitDiscuss',plan:'limitPlan',verify:'limitVerify',execute:'limitExecute'})[info.mode] ?? 'limitStatus')
+      if (info.mode === 'discuss' && info.scope) notes.push('limitDelegated')
+      if (info.mode === 'execute' && info.scope === 'execute' && !info.paused) notes.push('limitCheckpoint')
+      return notes
+    }
+    function recoveryFor(message) {
+      if (/GUIDE_RETRY_LIMIT/.test(message)) return 'recoverTests'
+      if (/GUIDE_(?:AUTH_REQUIRED|DELEGATION_EXPIRED|TASK_SCOPE)/.test(message)) return 'recoverAuth'
+      if (/GUIDE_CHECKPOINT_/.test(message)) return 'recoverCheck'
+      if (/GUIDE_STALE_STATE/.test(message)) return 'recoverDraft'
+      return ''
     }
 
     /** Build one editor payload from the panel form; validation stays local. */
@@ -1053,10 +1229,7 @@ window.__ModuleLoader__.load({
       if (title === '') throw new Error(t('itemNeedTitle'))
       const completion = String(editor.completion ?? '').trim()
       const original = Array.isArray(editor.originalAcceptance) ? editor.originalAcceptance : []
-      const acceptanceText = String(editor.acceptance ?? '')
-      const acceptanceCriteria = editor.mode === 'edit' && acceptanceText === editor.acceptanceOriginalText
-        ? original
-        : criteriaFromLines(acceptanceText, original)
+      const acceptanceCriteria = editor.rows.map(row => criterionValue(row,t))
       const item = {
         title,
         why: String(editor.why ?? '').trim() || '用户通过面板编辑工作项',
@@ -1164,6 +1337,10 @@ window.__ModuleLoader__.load({
       const inputRef = React.useRef(null)
       const draftRef = React.useRef('')
       const debugRef = React.useRef(null)
+      const [preview, setPreview] = React.useState(null)
+      const [explanation, setExplanation] = React.useState('together')
+      const [acceptTarget, setAcceptTarget] = React.useState('')
+      const [acceptResult, setAcceptResult] = React.useState(null)
       const wizardGoalRef = React.useRef(null)
       const [busy, setBusy] = React.useState(null)
       const [note, setNote] = React.useState('')
@@ -1180,7 +1357,9 @@ window.__ModuleLoader__.load({
       // host probe. `initialProject` is the render-test seed (production
       // omits it and the mount effect fetches); no UI state below ever claims
       // a grant succeeded — only the command event can say that.
-      const [project, setProject] = React.useState(initialProject ?? null)
+      const [projectSeat, setProjectSeat] = React.useState({sessionId, value:initialProject ?? null})
+      const project = projectSeat.sessionId === sessionId ? projectSeat.value : null
+      const projectRequest = React.useRef(0)
       const [question, setQuestion] = React.useState(initialQuestion ?? null)
       const [runtimes, setRuntimes] = React.useState({})
       const [proposal, setProposal] = React.useState(initialProposal ?? null)
@@ -1216,17 +1395,26 @@ window.__ModuleLoader__.load({
       // yet (or is still rebuilding) must not break the rest of the panel.
       const refreshProject = async () => {
         if (typeof sessionId !== 'string' || sessionId === '') return
+        const request = ++projectRequest.current
         try {
           const value = await callHost(ctx, 'project', { sessionId }, t)
-          setProject(value !== null && typeof value === 'object' ? value : null)
+          if (request === projectRequest.current) {
+            setProjectSeat({ sessionId, value:value !== null && typeof value === 'object' ? value : null })
+          }
         } catch {
-          // Tolerate a stale host half; the hostStale banner already covers it.
+          if (request === projectRequest.current) setProjectSeat({ sessionId, value:null })
         }
       }
 
       React.useEffect(() => {
         void refreshProject()
-      }, [sessionId])
+        return () => { projectRequest.current++ }
+      }, [sessionId, hostReady])
+      React.useEffect(() => {
+        if (project !== null || !sessionId) return
+        const timers = [800, 2400, 6000, 12000].map(delay => setTimeout(() => void refreshProject(), delay))
+        return () => timers.forEach(clearTimeout)
+      }, [sessionId, project === null])
 
       // Probe the host half once per mount. A stale bundle answers the SPA
       // fallback (405 for any non-GET), so the banner names the real fix
@@ -1436,7 +1624,7 @@ window.__ModuleLoader__.load({
        * command-as-first-line fallback; it never claims a command result.
        */
       const startGuide = async (question) => {
-        const value = await callHost(ctx, 'start', { sessionId, question }, t)
+        const value = await callHost(ctx, 'start', { sessionId, question, explanation }, t)
         const childId = value && value.childId
         if (typeof childId !== 'string' || childId === '') throw new Error(t('failed'))
         setRecords((current) => ({
@@ -1447,6 +1635,11 @@ window.__ModuleLoader__.load({
             parentSessionId: sessionId,
           },
         }))
+        // Better Sidebar opens its Tasks page 500 ms after the first child
+        // appears. Let that background tab settle before revealing our answer.
+        if (!visibleThreads.length && typeof window.setTimeout === 'function') {
+          await new Promise(resolve => window.setTimeout(resolve, 800))
+        }
         return { value, childId }
       }
 
@@ -1574,13 +1767,13 @@ window.__ModuleLoader__.load({
           if (item === undefined) { setNote(t('itemNoItem')); return }
           setItemEditor({
             mode: 'edit', id: item.id, title: item.title, why: item.why ?? '',
-            completion: item.completionCriteria ?? '', acceptance: acceptanceLinesFor(item),
+            completion: item.completionCriteria ?? '', rows: criterionRows(item.acceptanceCriteria),
             originalAcceptance: Array.isArray(item.acceptanceCriteria) ? item.acceptanceCriteria : [],
-            acceptanceOriginalText: acceptanceLinesFor(item),
+            version: project.version,
           })
           return
         }
-        setItemEditor({ mode: 'add', id: null, title: '', why: '', completion: '', acceptance: '' })
+        setItemEditor({ mode: 'add', id: null, title: '', why: '', completion: '', version: project.version, rows: addCriterion({rows:[]}) })
       }
 
       const changeEditor = (field, value) => {
@@ -1590,6 +1783,7 @@ window.__ModuleLoader__.load({
 
       const previewItem = async () => {
         try {
+          if (!Number.isSafeInteger(itemEditor.version) || itemEditor.version !== project?.version) throw new Error(t('recoverDraft'))
           const payload = editorPayload(itemEditor, t)
           if (payload === null) return
           const line = `/guide-mode item propose ${JSON.stringify({
@@ -1602,7 +1796,8 @@ window.__ModuleLoader__.load({
             return
           }
           const match = /已生成工作项预览 ([0-9a-f-]{36})/u.exec(outcome.text ?? '')
-          setItemPreview({ ...payload, proposalId: match?.[1] ?? null })
+          if (!match || !outcome.childId) { setNote(t('recoverDraft')); return }
+          setItemPreview({ ...payload, proposalId: match[1], childId: outcome.childId })
           setNote(t('itemProposal'))
         } catch (error) {
           setNote(String(error && error.message ? error.message : error))
@@ -1611,16 +1806,14 @@ window.__ModuleLoader__.load({
 
       const applyItem = async () => {
         if (busy !== null || itemPreview === null || itemEditor === null) return
-        const body = itemPreview.proposalId
-          ? { proposalId: itemPreview.proposalId }
-          : { ...itemPreview, expectedVersion: Number.isSafeInteger(project?.version) ? project.version : undefined }
+        if (itemEditor.version !== project?.version) { setNote(t('recoverDraft')); return }
+        const body = { proposalId: itemPreview.proposalId }
         const line = `/guide-mode item apply ${JSON.stringify(body)}`
         if (line.length > 4 * 1024) { setNote(t('itemTooLong')); return }
-        setBusy('item')
         try {
-          const outcome = await sendGuideLine(line)
-          if (outcome?.ok !== true) {
-            if (typeof outcome?.text === 'string' && outcome.text !== '') setNote(outcome.text)
+          const outcome = await sendGuideLine(line, itemPreview.childId)
+          if (outcome?.kind !== 'success') {
+            setNote(outcome?.text || t('acceptPending'))
             return
           }
           setItemEditor(null)
@@ -1654,7 +1847,7 @@ window.__ModuleLoader__.load({
        * existing path the start field uses. Backend text/error is surfaced
        * verbatim; success is never inferred client-side.
        */
-      const sendGuideLine = async (line, targetChildId) => {
+      const sendGuideLine = async (line, targetChildId, stayOnPanel = false) => {
         if (panelSupported !== true) { setNote(t('compatibilityUnavailable')); return { ok: false, text: t('compatibilityUnavailable') } }
         if (busy !== null || typeof line !== 'string' || line === '') return { ok: false, text: '' }
         const thread = typeof targetChildId === 'string' && targetChildId !== ''
@@ -1680,12 +1873,12 @@ window.__ModuleLoader__.load({
             if (typeof started.value?.remainderError === 'string' && started.value.remainderError !== '') {
               notice = started.value.remainderError
             }
-            outcome = { ok: notice === '', kind: null, text: notice, childId }
+            outcome = { ok: notice === '', kind: started.value.commandKind, text: notice || started.value.commandText || '', childId }
           }
-          // Non-blocking: the command already returned; the panel refreshes
-          // the brief without delaying the thread it is about to open.
-          void refreshProject()
-          const inSidebar = await openThread(ctx, sessionId, childId)
+          // Keep the selected conversation and the expanded checks while recording results.
+          if (stayOnPanel && kind !== 'queued') await refreshProject()
+          else void refreshProject()
+          const inSidebar = (stayOnPanel && kind !== 'queued') || await openThread(ctx, sessionId, childId)
           if (notice !== '') setNote(notice)
           else if (!inSidebar) setNote(t('noThreadsSurface'))
         } catch (error) {
@@ -1719,6 +1912,12 @@ window.__ModuleLoader__.load({
         try {
           const existing = findDelegateThread(visibleThreads.filter(thread => !archived.has(thread.id)), scope, itemId)
           if (existing !== undefined) {
+            if (scope === 'execute') {
+              const result = await callHost(ctx,'command',{sessionId,childId:existing.id,line},t)
+              setNote(result?.text || t('authQueued'))
+              await openThread(ctx,sessionId,existing.id)
+              return
+            }
             const inSidebar = await openThread(ctx, sessionId, existing.id)
             if (!inSidebar) setNote(t('noThreadsSurface'))
             else flash(t('authDelegateExisting'))
@@ -1779,7 +1978,7 @@ window.__ModuleLoader__.load({
       }
 
       /** One-click first-run brief: the existing `/guide-mode setup <goal>` start. */
-      const createBrief = async () => {
+      const createBrief = async (preview = null) => {
         if (panelSupported !== true) { setNote(t('compatibilityUnavailable')); return }
         if (busy !== null) return
         const goal = wizardGoal()
@@ -1787,7 +1986,9 @@ window.__ModuleLoader__.load({
         setBusy('wizard')
         setNote('')
         try {
-          const started = await startGuide(`/guide-mode setup ${goal}`)
+          const started = await startGuide(preview
+            ? draftLine(goal, preview, t) + '\n' + t('draftPrompt')
+            : '/guide-mode setup ' + goal.replace(/[\r\n]+/g,' '))
           let notice = ''
           if (typeof started.value?.remainderError === 'string' && started.value.remainderError !== '') {
             notice = started.value.remainderError
@@ -1823,7 +2024,18 @@ window.__ModuleLoader__.load({
         }
       }
 
+      React.useEffect(() => {
+        setAcceptTarget('')
+        setAcceptResult(null)
+        setPreview(null)
+        setItemEditor(null)
+        setItemPreview(null)
+        setSelectedItemId(null)
+      }, [sessionId])
       const selectItem = (event) => {
+        setAcceptResult(null)
+        setItemEditor(null)
+        setItemPreview(null)
         setSelectedItemId(event.target.value)
         setConfirm(null)
         setDelegateConfirm(null)
@@ -1886,7 +2098,7 @@ window.__ModuleLoader__.load({
         'div',
         { style: row, 'data-guide-question': true },
         h('div', { style: sectionTitle }, t('askTitle')),
-        h('p', { style: hint }, question.question),
+        h('p', { style: { ...hint, whiteSpace:'pre-wrap', overflowWrap:'anywhere' } }, question.question),
         h(
           'div',
           { style: rowActions },
@@ -1927,7 +2139,7 @@ window.__ModuleLoader__.load({
             }, t('askSubmit')),
           )
           : null,
-        h('p', { style: hint }, t('askHint')),
+        h('p', { style: hint }, question.kind === 'checkpoint' ? t('authDelegateHint') : t('askHint')),
         h(
           'div',
           { style: rowActions },
@@ -1945,7 +2157,11 @@ window.__ModuleLoader__.load({
         : `${authorizationLine(proposal.action, proposal.workItemId)}${typeof proposal.task === 'string' && proposal.task !== '' ? ` ${proposal.task}` : ''}`
       const proposalActionLabel = proposal === null ? ''
         : proposal.action === 'execute' ? t('authExecute') : proposal.action === 'plan' ? t('authPlan') : t('authDiscuss')
-      const proposalCard = proposal === null || proposal.id === dismissedProposalId ? null : h(
+      // A child may still have a recommendation from before a different child verified this item.
+      const proposedItem = projectItem(project, proposal?.workItemId)
+      const proposalCard = proposal === null || proposal.id === dismissedProposalId ||
+        !proposedItem || ['verified','deferred'].includes(proposedItem.status) ||
+        (proposal.action === 'execute' && !proposedItem.executeAllowed) ? null : h(
         'div',
         { style: row, 'data-guide-proposal': true },
         h('div', { style: sectionTitle }, t('proposeTitle')),
@@ -1973,6 +2189,42 @@ window.__ModuleLoader__.load({
         h('p', { style: hint }, t('proposeHint')),
       )
 
+      const selected = projectItem(project, selectedId)
+      const choices = visibleThreads.filter(thread => !archived.has(thread.id))
+      const target = choices.find(thread => thread.id === acceptTarget) ?? choices[0]
+      const recordCheck = async (entry, renew = false) => {
+        const line = acceptLine(project, selectedId, entry.id, renew)
+        if (!line || busy !== null) return
+        setAcceptResult(null)
+        const result = await sendGuideLine(line, target?.id, true)
+        setAcceptResult({id:selectedId,text:result.text || t('acceptPending')})
+      }
+      const fieldStyle = {...textarea,minHeight:32,width:'100%',boxSizing:'border-box'}
+      const checks = !selected?.acceptanceCriteria?.length ? null : h('details', {
+        key:selectedId,style:{...hint,overflowWrap:'anywhere'},'data-guide-checks':true },
+        h('summary',{style:{cursor:'pointer'}},t('acceptTitle')),
+        h('p',null,t('acceptHint')),
+        h('label',null,t('acceptThread'), choices.length ? h('select',{
+          style:fieldStyle,value:target.id,onChange:e=>setAcceptTarget(e.target.value)
+        },choices.map(thread=>h('option',{key:thread.id,value:thread.id},(thread.label || thread.id) + ' · ' + t(accessLabel(runtimes[thread.id]))))) : t('acceptNew')),
+        selected.acceptanceCriteria.map(entry=>h('div',{key:entry.id,style:row},
+          h('span',null,entry.id + ' · ' + t(criterionTypes[entry.check?.kind ?? entry.method] ?? 'itemAcceptance')),
+          h('p',null,entry.text),
+          entry.method === 'test' ? t('acceptTest') : selected.status === 'verified' && entry.recorded ? t('confirmed') : h('button',{
+            type:'button', style:secondary, disabled:busy !== null || !acceptLine(project,selectedId,entry.id),
+            'data-guide-accept':entry.id,onClick:()=>void recordCheck(entry)
+          },entry.recorded ? t('reuse') : t('acceptAction')),
+          entry.recorded && acceptResult?.id === selectedId && acceptResult.text.includes('原确认已失效')
+            ? h('button',{type:'button',style:secondary,disabled:busy !== null,onClick:()=>void recordCheck(entry,true)},t('again')) : null)),
+        target && selected.status !== 'verified' ? h('div',null,
+          h('p',null,t('verifyInfo')),
+          h('button',{type:'button',style:secondary,disabled:busy!==null,
+            onClick:async()=>{
+              const result = await sendGuideLine(delegateCommand('verify',selectedId),target.id,true)
+              setAcceptResult({id:selectedId,text:result.text || t('acceptPending')})
+            }},t('verifyHere'))) : null,
+        acceptResult?.id === selectedId ? h('p',{role:'status'},acceptResult.text) : null)
+      const updateRow = (id,patch) => changeEditor('rows',itemEditor.rows.map(c=>c.id === id ? {...c,...patch} : c))
       const wizardCard = project !== null && project.exists === false
         ? h(
           'div',
@@ -1981,14 +2233,23 @@ window.__ModuleLoader__.load({
           h('p', { style: hint }, t('wizardIntro')),
           h('p', { style: fieldLabel }, t('wizardGoalLabel')),
           h('textarea', {
-            ref: wizardGoalRef,
+            ref: wizardGoalRef, onChange:()=>setPreview(null),
             style: textarea,
             defaultValue: '',
             placeholder: t('wizardGoalPlaceholder'),
             spellCheck: false,
             'data-guide-wizard-goal': true,
           }),
-          h(
+          preview ? h('div',{style:row},
+            Object.entries({title:'itemTitle',why:'itemWhy',completionCriteria:'itemCompletion',acceptance:'itemAcceptance'}).map(([key,label])=>
+              h('label',{key,style:fieldLabel},t(label),h('textarea',{style:fieldStyle,value:preview[key],
+                onChange:e=>setPreview({...preview,[key]:e.target.value})}))),
+            h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},
+            h('button',{type:'button',style:{...primary,width:'auto',flex:1},disabled:busy !== null,onClick:()=>void createBrief(preview)},t('draftConfirm')),
+            h('button',{type:'button',style:secondary,onClick:()=>setPreview(null)},t('itemCancel'))))
+          : h('button',{type:'button',style:secondary,'data-guide-draft-preview-start':true,disabled:busy !== null,
+            onClick:()=>wizardGoal() ? setPreview(firstDraft(wizardGoal(),t)) : setNote(t('wizardNeedGoal'))},t('draftStart')),
+          preview ? null : h(
             'div',
             { style: rowActions },
             h('button', {
@@ -2016,6 +2277,9 @@ window.__ModuleLoader__.load({
           { style: row, 'data-guide-auth': true },
           h('div', { style: sectionTitle }, t('authTitle')),
           h('p', { style: hint }, t('authIntro')),
+          h('div',{'data-guide-progress':true,style:hint},
+            t('progress') + ' ' + projectItems.filter(x=>x.status==='verified').length + '/' + projectItems.length,
+            h('button',{type:'button',style:secondary,onClick:()=>void refreshProject()},t('refreshBrief'))),
           Number.isSafeInteger(project.version)
             ? h('p', { style: hint, 'data-guide-brief-version': true }, `${t('authVersion')} v${project.version}`)
             : null,
@@ -2065,6 +2329,8 @@ window.__ModuleLoader__.load({
               onClick: () => openItemEditor('edit'), 'data-guide-item-edit': true,
             }, t('itemEdit')),
           ),
+          selected ? h('p',{style:hint},t(summaryStep(selected))) : null,
+          checks,
           itemEditor === null
             ? null
             : h(
@@ -2093,13 +2359,18 @@ window.__ModuleLoader__.load({
                 'data-guide-item-completion': true,
               }),
               h('p', { style: fieldLabel }, t('itemAcceptance')),
-              h('textarea', {
-                style: { ...textarea, minHeight: 72 },
-                value: itemEditor.acceptance,
-                placeholder: t('itemAcceptanceHint'),
-                onChange: event => changeEditor('acceptance', event.target.value),
-                'data-guide-item-acceptance': true,
-              }),
+              itemEditor.rows.map(entry=>h('div',{key:entry.id,style:row},
+                h('label',{style:fieldLabel},entry.id,h('select',{style:fieldStyle,value:entry.type,
+                  onChange:e=>updateRow(entry.id,{type:e.target.value,binding:''})},
+                  Object.entries(criterionTypes).map(([key,label])=>h('option',{key,value:key},t(label))))),
+                h('textarea',{style:fieldStyle,placeholder:t('criterionText'),value:entry.text,
+                  onChange:e=>updateRow(entry.id,{text:e.target.value})}),
+                entry.type.endsWith('-test') ? h('input',{style:fieldStyle,placeholder:t('criterionBinding'),value:entry.binding,
+                  onChange:e=>updateRow(entry.id,{binding:e.target.value})}) : null,
+                h('label',null,h('input',{type:'checkbox',checked:entry.required,
+                  onChange:e=>updateRow(entry.id,{required:e.target.checked})}),t('criterionRequired')),
+                h('button',{type:'button',style:secondary,onClick:()=>changeEditor('rows',itemEditor.rows.filter(c=>c.id!==entry.id))},t('criterionRemove')))),
+              h('button',{type:'button',style:secondary,onClick:()=>changeEditor('rows',addCriterion(itemEditor))},t('criterionAdd')),
               h('p', { style: hint }, t('itemAcceptanceHint')),
               itemEditor.mode === 'edit' ? h('p', { role: 'status', style: warn }, t('itemInvalidation')) : null,
               itemPreview === null
@@ -2155,7 +2426,8 @@ window.__ModuleLoader__.load({
                 ...(delegation.reasonCode === 'verified' || delegation.reasonCode === 'deferred'
                   ? { 'data-guide-delegate-reason': delegation.reasonCode } : {}),
               },
-              t(delegation.labelKey),
+              delegation.scope === 'execute' && findDelegateThread(choices,'execute',selectedId)
+                ? t('renew') : t(delegation.labelKey),
             )),
           ),
           (() => {
@@ -2247,7 +2519,7 @@ window.__ModuleLoader__.load({
             'div',
             { style: rowHead },
             h('span', { style: dot(running, waiting, paused), 'aria-hidden': true }),
-            h('span', { style: authLevelBadgeStyle(level) }, t(AUTH_LEVEL_KEYS[level] ?? AUTH_LEVEL_KEYS[1])),
+            h('span', { style: authLevelBadgeStyle(level) }, t(accessLabel(runtimeInfo))),
             h('div', { style: rowTitle }, threadTitle(thread.label, summary?.displayTitle, thread.id)),
           ),
           h(
@@ -2261,6 +2533,10 @@ window.__ModuleLoader__.load({
             running ? h('span', null, t('runningTag')) : null,
             isArchived ? h('span', null, t('sleepTag')) : null,
             h('span', null, formatTime(thread.createdAt)),
+            h('span',{style:hint},accessNotes(runtimeInfo,project?.version).map(key=>t(key)).join(' · ')),
+            !isArchived && runtimeInfo && (runtimeInfo.scope || ['execute','plan','verify'].includes(runtimeInfo.mode))
+              ? h('button',{type:'button',style:secondary,disabled:running || busy !== null,
+                onClick:()=>void sendGuideLine('/guide-mode discuss',thread.id)},t('revoke')) : null,
           ),
           h(
             'div',
@@ -2304,9 +2580,15 @@ window.__ModuleLoader__.load({
         capNote === '' ? null : h('div', { style: { ...warn, display: 'flex', alignItems: 'center', gap: 8 }, 'data-guide-capacity': true },
           h('span', null, capNote),
           stateFailed ? h('button', { type: 'button', style: secondary, onClick: retryState }, t('retry')) : null),
-        projectNote === '' ? null : h('p', { role: 'status', style: warn, 'data-guide-project-error': true }, projectNote),
+        project === null || projectNote !== '' ? h('div', { role:'status', style:hint },
+          h('p', { 'data-guide-project-error': projectNote !== '' || undefined }, projectNote || t('loadingBrief')),
+          h('button',{ type:'button',style:secondary,onClick:()=>void refreshProject() },t('refreshBrief'))) : null,
         questionCard,
         proposalCard,
+        h('div',{style:rowActions},['learn','together','brief'].map(key=>h('button',{
+          type:'button',key,'data-guide-explanation':key,'aria-pressed':explanation===key,
+          style:{...(explanation===key ? primary : secondary),width:'auto',flex:'1 0 auto'},onClick:()=>setExplanation(key)
+        },t(key)))),
         wizardCard,
         authorizationCard,
         h('p', { style: fieldLabel }, t('questionLabel')),
@@ -2361,7 +2643,7 @@ window.__ModuleLoader__.load({
         shieldNote ? h('p', { style: hint }, shieldNote) : null,
         modelNote ? h('p', { style: hint }, modelNote) : null,
         sidebarNote ? h('p', { style: hint }, sidebarNote) : null,
-        note ? h('p', { style: status }, note) : null,
+        note ? h('p', { style: status }, note, recoveryFor(note) ? ' ' + t(recoveryFor(note)) : '') : null,
         h('p', { ref: debugRef, style: { ...status, display: 'none', fontFamily: 'monospace' } }, ''),
         h('p', { style: hint }, t('closeHint')),
         h('button', { type: 'button', style: linkButton, onClick: legacy }, t('legacy')),
@@ -2463,7 +2745,7 @@ window.__ModuleLoader__.load({
             'data-guide-level': level,
           },
           h('span', { style: dot(running, waiting, paused), 'aria-hidden': true }),
-          h('span', { style: authLevelBadgeStyle(level) }, t(AUTH_LEVEL_KEYS[level] ?? AUTH_LEVEL_KEYS[1])),
+          h('span', { style: authLevelBadgeStyle(level) }, t(accessLabel(runtimeInfo))),
           h('span', { style: taskTitle }, threadTitle(thread.label, summary?.displayTitle, thread.id)),
           waiting ? h('span', { style: taskMeta }, t('waitingTag')) : null,
           paused ? h('span', { style: taskMeta }, t('pausedTag')) : null,
@@ -2644,7 +2926,7 @@ window.__ModuleLoader__.load({
 
       },
       // Pure scheduling and authorization models, exposed for tests only (no host access).
-      __internals: { clientCompatibility, resourceChild, threadOpen, isLegacyGuideTab, legacyTabs, cleanLegacyTabs, rootAncestor, sectionThreadGroups, shieldNoteFor, modelNoteFor, authorizationLine, authorizationActions, confirmPreview, delegateCommand, delegateActions, delegatePreview, findDelegateThread, defaultProjectItemId, projectErrorNote, workItemOptionLabel, acceptanceLinesFor, criteriaFromLines, editorPayload },
+      __internals: { clientCompatibility, resourceChild, threadOpen, isLegacyGuideTab, legacyTabs, cleanLegacyTabs, rootAncestor, sectionThreadGroups, shieldNoteFor, modelNoteFor, authorizationLine, authorizationActions, confirmPreview, delegateCommand, delegateActions, delegatePreview, findDelegateThread, defaultProjectItemId, projectErrorNote, workItemOptionLabel, criterionRows, addCriterion, criterionValue, firstDraft, draftLine, acceptLine, summaryStep, accessLabel, accessNotes, recoveryFor, editorPayload },
     }
   },
 })

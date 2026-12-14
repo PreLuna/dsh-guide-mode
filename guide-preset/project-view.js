@@ -1,13 +1,15 @@
 /** Bounded read-only projections; never grant authority or persist another task list. */
 import { selectNext } from './engine/index.js'
 import { readReport, renderReadReport } from './read-report.js'
+import { projectReview, renderProjectReview } from './tools/project-review.js'
 
 const short = (value, max = 300) => String(value ?? '').length > max ? `${String(value).slice(0, max)}…` : String(value ?? '')
 export function projectOverview(state, freshness) {
   const selection = selectNext(state), focus = state.workItems.find(item => item.id === state.currentFocus)
   const active = state.workItems.filter(item => !['done', 'verified'].includes(item.status))
   const uncertain = freshness.stale || freshness.coverage !== 'current'
-  return { version: state.version, goal: state.project.goal,
+  const review = projectReview(state, freshness, selection)
+  return { version: state.version, goal: state.project.goal, projectReview: review,
     current: focus ? { id: focus.id, title: focus.title, status: focus.status, verification: focus.verification.status } : null,
     active: active.slice(0, 8).map(item => ({ id: item.id, title: item.title, status: item.status, verification: item.verification.status })),
     omittedActive: Math.max(0, active.length - 8),
@@ -15,7 +17,7 @@ export function projectOverview(state, freshness) {
       criteria: selection.next.criteria, provisional: uncertain } : null,
     decision: selection.next?.decision?.needed ? selection.next.decision.question : null,
     waiting: selection.waiting.slice(0, 8), omittedWaiting: Math.max(0, selection.waiting.length - 8),
-    conclusion: selection.conclude ? uncertain ? 'stored-scope-concluded-needs-review' : 'scope-concluded' : null,
+    conclusion: selection.conclude ? uncertain || review.findings.length ? 'stored-scope-concluded-needs-review' : 'scope-concluded' : null,
     basis: { observedThrough: state.basis.observedThrough.at, evidenceCheckedAt: state.basis.evidenceCheckedAt,
       coverage: freshness.coverage, stale: freshness.stale, staleReason: freshness.staleReason },
     readReport: readReport(state, freshness, focus?.id), persisted: false, grantsAuthority: false }
@@ -32,7 +34,7 @@ export function renderOverview(view) {
   for (const item of view.waiting) lines.push(`等待：${item.id} ${short(item.reason, 180)}`)
   if (view.omittedWaiting) lines.push(`另有 ${view.omittedWaiting} 项等待未展开。`)
   lines.push(`依据：保存的事实覆盖 ${view.basis.observedThrough}；覆盖关系 ${view.basis.coverage}${view.basis.stale ? `；待核实 ${short(view.basis.staleReason)}` : ''}`)
-  lines.push(renderReadReport(view.readReport))
+  lines.push(renderReadReport(view.readReport), renderProjectReview(view.projectReview))
   lines.push('总览不写回、不签发验收或权限；记录中的已验证不等于掌握全部历史。')
   return lines.join('\n')
 }
@@ -60,5 +62,6 @@ export function handoffMessage(state, item, freshness, statePath, context = '') 
   if (state.unknowns.filter(value => value.status === 'open').length > 6) rows.push('更多未决事项请读取原始项目记录。')
   rows.push(`覆盖：${view.basis.observedThrough}；${view.basis.coverage}${view.basis.stale ? `；待核实 ${short(view.basis.staleReason)}` : ''}`)
   if (context) rows.push(`调用者补充（未独立核实）：${short(context, 1000)}`)
-  return { status: 'handoff', task: rows.join('\n'), sourceVersion: state.version, readReport: report, persisted: false, authorizationTransferred: false }
+  rows.push(renderProjectReview(view.projectReview))
+  return { status: 'handoff', task: rows.join('\n'), projectReview: view.projectReview, sourceVersion: state.version, readReport: report, persisted: false, authorizationTransferred: false }
 }

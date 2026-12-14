@@ -109,6 +109,9 @@ export function summarizeWorkItem(item) {
       ? item.acceptanceCriteria.filter(entry => isObject(entry) && typeof entry.id === 'string')
         .map(entry => ({ id: entry.id, text: stringOf(entry.text), method: stringOf(entry.method),
           required: entry.required !== false,
+          ...(Array.isArray(item.evidence) && item.evidence.some(e => e?.kind === 'confirmation' && e.sessionId &&
+            e.evidenceEpoch === (item.evidenceEpoch ?? 0) && Array.isArray(e.criterionIds) && e.criterionIds.includes(entry.id))
+            ? { recorded: true } : {}),
           ...(isObject(entry.check) ? { check: {
             kind: stringOf(entry.check.kind), path: stringOf(entry.check.path), script: stringOf(entry.check.script),
           } } : {}) }))

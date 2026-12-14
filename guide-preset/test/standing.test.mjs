@@ -52,7 +52,8 @@ function nextTurn(h) {
 }
 
 async function checkpoint(h, bridge, choiceId = 'continue') {
-  const pending = h.call('guide_ask', { kind: 'checkpoint', question: '继续吗？' })
+  const actions = [{ tool: 'write', path: 'app.js' }, { tool: 'write', path: 'app2.js' }, { tool: 'pwsh', command: 'echo ok' }]
+  const pending = h.call('guide_ask', { kind: 'checkpoint', question: '继续吗？', actions })
   await new Promise(resolve => setTimeout(resolve, 0))
   bridge.answer({ status: 'answered', choiceId })
   return pending

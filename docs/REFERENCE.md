@@ -94,7 +94,7 @@
 - **`guide_brief`** 用 `action: "read"` 重读简报。`view` 默认 `full`，选 `overview` 只看当前工作、建议、待决定问题和依据。`refresh` 与 `read` 行为相同。读取会留下会话记录，更新本次的 `readReport` 和 `freshness`，不会改写项目、运行测试或延长已保存的观察范围。`missing` 表示没有简报，`migrationRequired` 提醒升级格式。
 - **`guide_next`** 可不传参数。它会给出当前建议 `next` 和最多两个备选 `alternatives`，区分等待、跳过和以后再做的事项。可传 `{"avoid":["W2"]}`。若首选正好是 W2，会返回 `avoided` 和备选，不修改焦点。
 
-收到 `needs-refresh`，先核对过期依据。收到 `needs-coverage`，说明建议尚未覆盖最新会话。开始或继续某项时，若缺完成标准、必需条目或 OpenSpec 引用，`planFirst.reasons` 会列出原因。简单项目可以只定义完成标准和验收条目，不使用 OpenSpec 也能验收。
+收到 `needs-refresh`，先核对过期依据。收到 `needs-coverage`，说明建议尚未覆盖最新会话。开始或继续某项时，若缺完成标准或必需条目，`planFirst.reasons` 会列出原因。`guidance` 给出轻量、开发或规范路线的理由、行动、替代方案与核验建议。路线不会改变权限。总览和交接中的 `projectReview` 标出可能重复的工作、范围疑点和需要复查的证据。关键词匹配仅供复核。
 
 ## 修改项目记录
 
@@ -184,7 +184,9 @@
 
 `guide_ask` 一次只问一个问题，问题最多 2,000 个字符。普通提问提供 2 至 5 个选项，每项有唯一 `id` 和非空 `label`，可加 `description`。`allowCustom` 默认为 `true`，`customLabel` 可指定自填选项名称。
 
-检查点可省略 `options`。自定义选项时，行为由选项编号决定。只有 `continue` 能确认本回合，`discuss` 回到讨论并保留原委托，`stop` 会暂停。面板另有「暂停并说明」按钮。自填文字、超时或面板不可用都不能代替确认。详见[执行前的检查点](PERMISSIONS.md#执行前的检查点)。
+委托执行时必须提供 1 至 12 个 `actions`，例如 `[{"tool":"edit","path":"说明.md"},{"tool":"pwsh","command":"npm test"}]`。面板按清单生成卡片并固定选项。遇到 `GUIDE_CHECKPOINT_ACTIONS` 请补全清单，遇到 `GUIDE_CHECKPOINT_SCOPE` 请核对新动作后重新申请确认。普通执行不传清单。
+
+普通执行的检查点可省略 `options`。自定义选项时，行为由选项编号决定。只有 `continue` 能确认本回合，`discuss` 回到讨论并保留原委托，`stop` 会暂停。面板另有「暂停并说明」按钮。自填文字、超时或面板不可用都不能代替确认。详见[执行前的检查点](PERMISSIONS.md#执行前的检查点)。
 
 ## 技能与交接
 

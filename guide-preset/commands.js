@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { taskDigest, taskDocDigest, taskScopeDigest } from './runtime.js'
 import { rememberState } from './state-block.js'
 import { workspaceDigest } from './integrations.js'
+import { createVerifyTool } from './tools/guide-verify.js'
 import { list as listSnapshots, preview as previewSnapshot, restore as restoreSnapshot } from './snapshot.js'
 
 // Sessions currently executing a composer command. The handler uses this to
@@ -216,9 +217,34 @@ export function registerComposerCommand(ctx, { createUserMessage, store, cache }
   })
 }
 
-export function registerGuideCommand(ctx, { store, cache, runtime, createUserMessage }) {
+// The wizard supplies text, never IDs, permissions, evidence or lifecycle state.
+function parseDraft(text) {
+  const fail = () => { throw new Error('GUIDE_DRAFT_INVALID: 请检查目标、首项和一条人工验收标准，重新预览。') }
+  let data
+  try { data = JSON.parse(text) } catch { fail() }
+  const only = (value, keys) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !keys.includes(key))) fail()
+  }
+  const field = value => {
+    if (typeof value !== 'string' || !value.trim() || /[\u0000-\u001f]|<!-- guide-state|-->/u.test(value) || value.length > 2000) fail()
+    return value.trim()
+  }
+  only(data, ['goal', 'item'])
+  const { item } = data
+  only(item, ['title', 'why', 'completionCriteria', 'acceptanceCriteria'])
+  if (!Array.isArray(item.acceptanceCriteria) || item.acceptanceCriteria.length !== 1) fail()
+  const [criterion] = item.acceptanceCriteria
+  only(criterion, ['id', 'method', 'text', 'required'])
+  if (criterion.id !== 'C1' || criterion.method !== 'user' || criterion.required !== true) fail()
+  return { goal: field(data.goal), item: { title: field(item.title), why: field(item.why),
+    completionCriteria: field(item.completionCriteria), acceptanceText: field(criterion.text) } }
+}
+
+export function registerGuideCommand(ctx, deps) {
+  const { store, cache, runtime, createUserMessage } = deps
+  const verify = createVerifyTool(deps)
   ctx.commands?.register({
-    name: 'guide-mode', description: 'setup 目标 | migrate | add 工作包标题 | item propose|apply {json} | delegate plan|verify|execute W1 | undo [快照id] | resume W1 | discuss | plan W1 [任务] | execute W1 [任务] | pause | accept W1 [C2,C3]',
+    name: 'guide-mode', description: 'setup 目标 | draft {json} | migrate | add 工作包标题 | item propose|apply {json} | delegate plan|verify|execute W1 | undo [快照id] | resume W1 | discuss | plan W1 [任务] | execute W1 [任务] | pause | accept W1 [C2,C3] [--version 版本号 [--verify]]',
     input: { hint: 'discuss' },
     async handler(invocation) {
       const exec = { agent: invocation.agent, signal: invocation.signal }
@@ -263,7 +289,7 @@ export function registerGuideCommand(ctx, { store, cache, runtime, createUserMes
           // apply: a direct payload is allowed after the panel's confirmation;
           // a proposal id may also be supplied for a two-step CLI flow.
           const before = await store.read(exec)
-          const updated = await store.update(exec, { ...applyUpdate, userApproved: true, expectedVersion })
+          const updated = await store.update(exec, { ...applyUpdate, userApproved: true, expectedVersion, strictVersion: expectedVersion !== undefined })
           const wrote = applyUpdate.action === 'add_work_item'
             ? updated.state.workItems.at(-1)
             : updated.state.workItems.find(entry => entry.id === applyUpdate.payload.id)
@@ -315,15 +341,17 @@ export function registerGuideCommand(ctx, { store, cache, runtime, createUserMes
             ? `已把 ${item.id} 的 plan 选择权委托给指导：可写 openspec/ 和 _bmad-output/，文档字段可由本会话自回基；代码执行仍需用户授权。`
             : scope === 'verify'
               ? `已把 ${item.id} 的 verify 选择权委托给指导：可运行已绑定验收测试、可写 openspec/ 和 _bmad-output/；不能写代码或任意 shell。`
-              : `已委托 ${item.id} 的 execute 权限：可修改工作区并执行命令；每回合写/执行前必须先用 guide_ask(kind=checkpoint) 取得用户继续确认。工作项标准或范围变化即失效；宿主沙箱和审批继续生效。`
+              : `已委托 ${item.id} 的执行权限，可修改工作区并执行命令。每轮动手前都会列出清单，只有你选「继续」才会执行。标准或范围改变后需要重新授权。客户端限制仍然有效。`
           return { kind: 'success', text }
         }
-        if (mode === 'setup') {
-          const goal = invocation.rawInput.trim().replace(/^setup\s*/, '').trim()
-          if (!goal) throw new Error('用法：/guide-mode setup 你要实现的目标')
-          const created = await store.create(exec, { goal })
+        if (mode === 'setup' || mode === 'draft') {
+          const payload = input.slice(mode.length).trim()
+          if (!payload) throw new Error('用法：/guide-mode setup 你要实现的目标')
+          const created = await store.create(exec, mode === 'draft' ? parseDraft(payload) : { goal: payload })
+          if (mode === 'draft' && !created.created) throw new Error('GUIDE_DRAFT_EXISTS: 已有项目简报，请刷新面板后继续原项目。未覆盖原文件。')
           await runtime.record(exec, state => ({ ...state, mode: 'discuss', grant: null, phase: 'aligning', paused: false, delegation: null, proposal: null, checkpoint: null, reason: '' }))
           rememberState(cache, exec, created.state)
+          if (mode === 'draft') return { kind: 'success', text: '已创建简报和首项 W1。当前只讨论，请先核对完成标准，再决定是否授权。' }
           return { kind: 'success', text: `已${created.created ? '创建' : '读取'}项目简报；当前仍是讨论模式。请让指导先整理 W1 的目标与完成标准，再发送 /guide-mode delegate plan W1 授权规划。` }
         }
         if (mode === 'migrate') {
@@ -404,23 +432,63 @@ export function registerGuideCommand(ctx, { store, cache, runtime, createUserMes
           const choices = current.state.workItems.slice(0, 12).map(entry => `${entry.id}：${entry.title}`).join('；') || '暂无工作项'
           throw new Error(`工作项 ${id} 不存在。\n当前目录：${cwd}\n当前工作项：${choices}${current.state.workItems.length > 12 ? '；…' : ''}\n请先核对工作区和编号，再发送指令。本次没有新增授权，也没有提交附带任务。`)
         }
-        const record = await store.ensureCurrent(exec)
+        // Panel confirmations are valid only for the version actually displayed.
+        const confirmation = mode === 'accept' && /(?:^|\s)--/u.test(task)
+          ? /^([^\s-][^\s]*) --version ([1-9]\d*)( --verify)?( --reuse)?$/u.exec(task) : undefined
+        if (confirmation === null || (confirmation?.[4] && !confirmation[3])) throw new Error('GUIDE_CONFIRMATION_SCOPE: 请指定条目和有效的简报版本。')
+        if (confirmation && (current.state.schema !== 2 || current.state.version !== Number(confirmation[2]))) {
+          throw new Error('GUIDE_STALE_STATE: 简报已变化或需迁移。请刷新后核对条目，再确认。')
+        }
+        const record = confirmation ? current : await store.ensureCurrent(exec)
         const item = record.state.workItems.find(entry => entry.id === id)
         if (!item) throw new Error('项目在读取后发生变化，请重新核对工作项并发送指令。')
         const basis = taskDigest(record.state, id)
         if (mode === 'accept') {
           const manual = (item.acceptanceCriteria ?? []).filter(criterion => ['user', 'review'].includes(criterion.method))
-          const criterionIds = task ? task.split(/[\s,，]+/).filter(Boolean) : manual.filter(criterion => criterion.required !== false).map(criterion => criterion.id)
+          const criterionIds = task ? (confirmation?.[1] ?? task).split(/[\s,，]+/).filter(Boolean) : manual.filter(criterion => criterion.required !== false).map(criterion => criterion.id)
           if (!criterionIds.length || criterionIds.some(criterionId => !manual.some(criterion => criterion.id === criterionId))) throw new Error('GUIDE_CONFIRMATION_SCOPE: 只能确认已定义的人工/审查条目；自动测试项必须实际运行检查。用法：accept W1 C2,C3')
-          const receipt = {
-            id: `user:${invocation.commandId}`, workItemId: id, taskDigest: basis, kind: 'confirmation',
-            issuer: 'guide-v2', sessionId: exec.agent.session.header.id, evidenceEpoch: item.evidenceEpoch ?? 0, criterionIds,
-            ok: true, at: new Date().toISOString(), ref: `用户通过 /guide-mode accept ${id} 确认当前完成标准`,
-            snapshot: workspaceDigest(exec.agent.session.header.cwd),
+          // The project indexes receipts. Only original session records can prove them.
+          const pending = new Set(criterionIds)
+          const sources = new Map()
+          for (const entry of [...(item.evidence ?? [])].reverse()) {
+            if (!pending.size) break
+            if (entry.kind !== 'confirmation' || !entry.sessionId) continue
+            try {
+              const prior = await deps.readReceipt(exec, { ...entry, workItemId: id }, record.state, sources)
+              if (prior.ok && prior.kind === 'confirmation') {
+                for (const key of prior.criterionIds ?? []) pending.delete(key)
+              }
+            } catch { /* An unavailable receipt cannot prove a check. */ }
           }
-          await runtime.record(exec, state => ({ ...state, receipts: [...state.receipts.slice(-63), receipt] }))
-          await store.update(exec, { action: 'record_check', payload: { id, ok: true, evidence: { kind: 'confirmation', ref: receipt.id, at: receipt.at,
-            sessionId: receipt.sessionId, criterionIds, evidenceEpoch: receipt.evidenceEpoch } } })
+          if (pending.size && confirmation?.[4]) throw new Error('原确认已失效或无法读取。请刷新简报，重新试用后选择「重新确认」。')
+          let saved = record
+          if (pending.size) {
+            const receipt = {
+              id: `user:${invocation.commandId}`, workItemId: id, taskDigest: basis, kind: 'confirmation',
+              issuer: 'guide-v2', sessionId: exec.agent.session.header.id, evidenceEpoch: item.evidenceEpoch ?? 0, criterionIds: [...pending],
+              ok: true, at: new Date().toISOString(), ref: `用户通过 /guide-mode accept ${id} 确认当前完成标准`,
+              snapshot: workspaceDigest(exec.agent.session.header.cwd),
+            }
+            saved = await store.update(exec, { action: 'record_check', expectedVersion: record.state.version, strictVersion: true, payload: { id, ok: true, evidence: { kind: 'confirmation', ref: receipt.id, at: receipt.at,
+              sessionId: receipt.sessionId, criterionIds: receipt.criterionIds, evidenceEpoch: receipt.evidenceEpoch } } })
+            await runtime.record(exec, state => ({ ...state, receipts: [...state.receipts.slice(-63), receipt] }))
+            rememberState(cache, exec, saved.state)
+          }
+          if (confirmation?.[3]) {
+            const prefix = !pending.size ? `沿用 ${id} 已核实的人工确认。` : `已记录 ${id} 的人工确认（${criterionIds.join('、')}）。`
+            let result
+            try {
+              runtime.requireMode(exec, saved.state, id, 'plan')
+              result = await verify.execute({ workItemId: id }, exec)
+            } catch (error) {
+              result = { status: 'unavailable', message: /GUIDE_AUTH_REQUIRED/.test(error.message) ? '请回到指导面板，点「授权验证」，再点「汇总已有确认」。无需重复确认。' : error.message }
+            }
+            const missing = result.criteria?.filter(row => row.required !== false && row.status !== 'passed').map(row => row.id) ?? []
+            const detail = result.status === 'passed' ? '必需条目已通过核验。'
+              : `尚未通过汇总核验。${missing.length ? '请检查 ' + missing.join('、') + '。' : ''}${result.message ?? ''}`
+            return { kind: 'success', text: prefix + detail,
+              data: { version: result.effects?.projectVersion ?? saved.state.version, verification: result.status } }
+          }
           return { kind: 'success', text: `已记录 ${id} 的人工确认：${criterionIds.join('、')}。未替代任何自动测试项。` }
         }
         if (item.status === 'deferred') throw new Error('工作项已暂缓；请用户先 /guide-mode resume 工作项id')

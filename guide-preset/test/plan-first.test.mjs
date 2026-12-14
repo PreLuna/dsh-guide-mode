@@ -20,9 +20,19 @@ test('start/continue items without a standard require planning first', () => {
   assert.deepEqual(planFirstOf({ workItems: [{ id: 'W1', status: 'todo' }] }, { kind: 'start', workItemId: 'W1' }), {
     required: true,
     workItemId: 'W1',
-    reasons: ['缺少完成标准', '缺少验收条目', '没有 OpenSpec 变更引用'],
+    reasons: ['缺少完成标准', '缺少验收条目'],
   })
   assert.deepEqual(planFirstOf({ workItems: [READY] }, { kind: 'start', workItemId: 'W1' }), null)
+})
+
+test('simple deliverables need no change reference but optional checks alone are insufficient', () => {
+  const item = { ...READY, title: '写一页读书说明', status: 'doing', changeRefs: [] }
+  const next = { kind: 'continue', workItemId: 'W1' }
+  assert.equal(planFirstOf({ workItems: [item] }, next), null)
+  item.acceptanceCriteria = [{ ...READY.acceptanceCriteria[0], required: false }]
+  assert.deepEqual(planFirstOf({ workItems: [item] }, next).reasons, ['缺少验收条目'])
+  item.acceptanceCriteria = [{ id: 'C1', method: 'user', text: '保存后还能找到记录' }]
+  assert.equal(planFirstOf({ workItems: [item] }, next), null)
 })
 
 test('only start/continue candidates ask for planning', () => {
@@ -39,5 +49,9 @@ test('plan-first is written into the persona and the guide skill', () => {
     assert.match(text, /plan/)
     assert.match(text, /acceptanceCriteria|验收条目/)
   }
-  assert.match(persona, /execute 内发现计划缺失/)
+  for (const text of [persona, skill]) {
+    assert.match(text, /没有 OpenSpec 引用也能推进/)
+    assert.match(text, /先讨论.{0,36}保留委托/)
+    assert.match(text, /暂停并说明/)
+  }
 })

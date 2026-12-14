@@ -163,7 +163,7 @@ export function createStore(ctx, config) {
       await write(record, reconciled, exec)
       return { state: reconciled, merged: false, conflicts: reconciled.conflicts ?? [] }
     } catch (error) {
-      if (error?.code !== 'FS_STALE_VERSION') throw error
+      if (error?.code !== 'FS_STALE_VERSION' || updateInput.strictVersion) throw error
       const latest = await read(exec)
       if (!latest.exists) throw new GuideStateError('GUIDE_STATE_MISSING', 'project brief disappeared during update', 'statePath')
       const merged = persistedProject(mergeStates(base, reconciled, migrateProject(latest.state), { now, writerId }))
@@ -241,6 +241,11 @@ export function createStore(ctx, config) {
       },
       conflicts: [],
       skillEvents: [],
+    }
+    if (input.item) {
+      const { title, why, completionCriteria, acceptanceText } = input.item
+      Object.assign(state.workItems[0], { title, why, outcome: completionCriteria, completionCriteria })
+      state.workItems[0].acceptanceCriteria[0].text = acceptanceText
     }
     assertValidState(state)
     const record = { exists: false, state: null, human: '', target: existing.target, info: null, cwd: existing.cwd }

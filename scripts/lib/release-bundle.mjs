@@ -127,9 +127,10 @@ export function prepareRemoteRelease({ repositoryRoot, commit, sourceRoot, devel
     : []
   const notes = [`# ${tag}`, '', `Source: ${sourceCommit ?? 'DEVELOPMENT SNAPSHOT — NOT PUBLISHABLE'}`, '',
     ...reading,
+    ...(tutorial && sourceCommit ? [`[本版变更与升级说明](https://github.com/${repository.owner}/${repository.repo}/blob/${sourceCommit}/CHANGELOG.md)`, ''] : []),
     ...packed.map((entry) => `- ${entry.package}: ${entry.version}`), '',
-    'Compatibility combinations are maintainer-declared; complete host/UI acceptance is recorded separately.',
-    'Install the manager tarball through official Plugins, restart DSH, then install the components from the Guide tab.', ''].join('\n')
+    '兼容组合由维护者声明。升级时请同时更新面板和预设，已有项目可以沿用原简报。',
+    '首次安装请在 DSH 插件页选择管理器安装包，重启后进入「插件 → 指导」安装所需组件。', ''].join('\n')
   writeFileSync(join(output, 'release-notes.md'), notes)
   const names = [...packed.map((entry) => packageAsset(entry.key, entry.version)), ...AUXILIARY_ASSETS.filter((name) => name !== 'SHA256SUMS.txt')].sort()
   writeFileSync(join(output, 'SHA256SUMS.txt'), names.map((name) => `${digest(readFileSync(join(output, name)))}  ${name}`).join('\n') + '\n')

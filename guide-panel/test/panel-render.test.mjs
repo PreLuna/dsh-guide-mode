@@ -341,12 +341,23 @@ assert.deepEqual(optionNodes.map(option => textOf(option)), [
 const { workItemOptionLabel } = plugin.__internals
 const originalCriteria = [{ id: 'C7', text: '运行 a.test.mjs', method: 'test', required: true,
   check: { kind: 'node-test', path: 'a.test.mjs' } }]
-assert.equal(plugin.__internals.acceptanceLinesFor({ acceptanceCriteria: originalCriteria }), 'node-test a.test.mjs')
-assert.deepEqual(plugin.__internals.criteriaFromLines('node-test a.test.mjs', originalCriteria), originalCriteria,
-  'an unchanged test criterion keeps its id, text and check')
+const { criterionRows, addCriterion, criterionValue } = plugin.__internals
+const mixed = [
+  { id: 'C1', text: '检查说明', method: 'review', required: false },
+  { id: 'C2', text: '亲自试读', method: 'user', required: true },
+  ...originalCriteria,
+  { id: 'C8', text: '测试可搜索', method: 'test', required: false, check: { kind: 'npm-test', script: 'test:unit' } },
+]
+const rows = criterionRows(mixed)
+rows[1].text = '请朋友试读'
+assert.deepEqual(rows.map(entry => criterionValue(entry, t)), mixed.map(entry =>
+  entry.id === 'C2' ? { ...entry, text: '请朋友试读' } : entry))
+const replaced = addCriterion({ rows: rows.slice(1), originalAcceptance: mixed })
+assert.deepEqual(replaced.map(entry => entry.id), ['C2', 'C7', 'C8', 'C3'])
+assert.throws(() => criterionValue({ ...rows[3], binding: 'deploy' }, t), /criterionInvalid/)
+assert.throws(() => criterionValue({ ...rows[2], binding: 'index.js' }, t), /criterionInvalid/)
 const unchangedEditor = {
-  mode: 'edit', id: 'W1', title: '标题', why: '理由', completion: '', acceptance: 'node-test a.test.mjs',
-  acceptanceOriginalText: 'node-test a.test.mjs', originalAcceptance: originalCriteria,
+  mode: 'edit', id: 'W1', title: '标题', why: '理由', completion: '', rows: criterionRows(originalCriteria),
 }
 assert.deepEqual(plugin.__internals.editorPayload(unchangedEditor, t).item.acceptanceCriteria, originalCriteria,
   'a title-only edit must not rewrite the acceptance standard')
@@ -413,9 +424,9 @@ assert.match(textOf(verifiedTree), /authReasonVerified/)
 // carry the specified write-back/revocation copy.
 assert.match(messages.zh.authDelegateExecute, /可能写代码/, 'the zh execute label must warn about code writes')
 assert.match(messages.en.authDelegateExecute, /may write code/i, 'the en execute label must warn about code writes')
-assert.equal(messages.zh.authDelegateHint, '规划/验证可自回基文档字段；执行不回基，可能改代码；归档才硬收权')
+assert.match(messages.zh.authDelegateHint, /重新委托.*收回授权/)
 assert.match(messages.en.authDelegateHint, /may modify code/i)
-assert.match(messages.en.authDelegateHint, /archiving/i)
+assert.match(messages.en.authDelegateHint, /guide-mode discuss/i)
 assert.ok(messages.zh.authDelegatePlan && messages.zh.authDelegateVerify)
 assert.ok(messages.en.authDelegatePlan && messages.en.authDelegateVerify && messages.en.authDelegateConfirmSend)
 
@@ -455,6 +466,50 @@ assert.match(textOf(invalidProjectTree), /projectInvalid/)
 assert.equal(findNode(invalidProjectTree, node => node.props?.['data-guide-auth'] === true), undefined)
 assert.equal(findNode(invalidProjectTree, node => node.props?.['data-guide-wizard'] === true), undefined)
 
+// Draft preview, re-entry and version-bound manual confirmations.
+const { firstDraft, draftLine, acceptLine, summaryStep, accessLabel, accessNotes, recoveryFor } = plugin.__internals
+const zh = key => messages.zh[key]
+const studyGoal = '我想做一个学习计时器，先记录学习时长，再统计每周用时'
+const studyDraft = firstDraft(studyGoal, zh)
+assert.equal(studyDraft.title, '记录学习时长')
+assert.match(studyDraft.acceptance, /实际计时/)
+assert.match(firstDraft('写一页读书说明', zh).acceptance, /书名和心得/)
+const custom = '目标：整理书单\n首项：编写简介\n完成标准：有书名和作者\n验收：让朋友查找'
+const customDraft = firstDraft(custom, zh)
+assert.equal(customDraft.title, '编写简介')
+assert.equal(customDraft.completionCriteria, '有书名和作者')
+assert.equal(customDraft.acceptance, '让朋友查找')
+const line = draftLine(custom, customDraft, zh)
+assert.ok(!line.includes('\n'))
+assert.deepEqual(JSON.parse(line.slice('/guide-mode draft '.length)).item.acceptanceCriteria,
+  [{ id: 'C1', method: 'user', required: true, text: '让朋友查找' }])
+assert.throws(() => draftLine(' ', studyDraft, zh))
+assert.throws(() => draftLine('x'.repeat(4200), studyDraft, zh))
+assert.match(firstDraft('布置展台', zh).acceptance, /布置展台/)
+assert.ok(findNode(wizardTree, node => node.props?.['data-guide-draft-preview-start']))
+assert.equal(findAll(wizardTree, node => node.props?.['data-guide-explanation']).length, 3)
+const withChecks = { ...authorizationProject, version: 3, currentFocus: 'W1',
+  workItems: [{ ...authorizationProject.workItems[0], acceptanceCriteria: mixed }] }
+const checkTree = render({ initialProject: withChecks })
+assert.ok(findNode(checkTree, node => node.props?.['data-guide-progress']))
+assert.deepEqual(findAll(checkTree, node => node.props?.['data-guide-accept']).map(node => node.props['data-guide-accept']), ['C1', 'C2'])
+assert.equal(acceptLine(withChecks, 'W1', 'C1'), '/guide-mode accept W1 C1 --version 3 --verify')
+assert.equal(acceptLine(withChecks, 'W1', 'C7'), '')
+assert.equal(acceptLine({ ...withChecks, version: null }, 'W1', 'C1'), '')
+assert.equal(acceptLine(withChecks, 'W1', 'C1,C2'), '')
+assert.equal(summaryStep({ verification: 'stale', status: 'done' }), 'summaryReview')
+assert.equal(summaryStep({ status: 'verified' }), 'summaryEnd')
+assert.equal(summaryStep(withChecks.workItems[0]), 'summaryApply')
+assert.equal(accessLabel({ mode: 'execute' }), 'authExecute')
+assert.equal(accessLabel({ paused: true, scope: 'execute' }), 'pausedTag')
+assert.deepEqual(accessNotes({ mode: 'discuss', scope: 'execute' }), ['limitDiscuss', 'limitDelegated'])
+assert.deepEqual(accessNotes({ mode: 'execute', briefVersion: 4 }, 5), ['limitStale'])
+assert.deepEqual(accessNotes({ mode: 'execute', scope: 'execute' }), ['limitExecute', 'limitCheckpoint'])
+assert.equal(recoveryFor('GUIDE_CHECKPOINT_SCOPE'), 'recoverCheck')
+assert.equal(recoveryFor('GUIDE_RETRY_LIMIT'), 'recoverTests')
+assert.equal(recoveryFor('GUIDE_STALE_STATE'), 'recoverDraft')
+assert.equal(recoveryFor('ok'), '')
+
 // W5-ASK: a pending question renders as a card with options and a free-text
 // field. Answering is a host round-trip; this seed only fixes the shape.
 const askTree = render({
@@ -481,7 +536,13 @@ assert.match(textOf(askTree), /askHint/)
 
 // W5-PROPOSE: a recommendation shows the exact command it will send; the card
 // itself records nothing.
+const finishedProposal = render({
+  initialProject: verifiedProject,
+  initialProposal: { id:'stale',action:'plan',workItemId:'W5',reason:'old plan',childId:'child-2' },
+})
+assert.equal(findAll(finishedProposal, node => node.props?.['data-guide-proposal'] === true).length,0)
 const proposalTree = render({
+  initialProject: { exists:true, workItems:[{ id:'W4',status:'todo',executeAllowed:true }] },
   initialProposal: {
     id: 'p-1', action: 'execute', workItemId: 'W4', reason: '标准已写清，剩下是改代码',
     task: '先跑检查', digest: 'sha256:proposal', at: '2026-12-09T00:00:00.000Z', childId: 'child-1',
