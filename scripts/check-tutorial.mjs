@@ -10,7 +10,7 @@ const goal = '每周读书记录，帮助新人写下第一条记录'
 const file = '上手说明.md'
 const item = {
   title: '写一页上手说明', why: '让第一次打开项目的人能开始记录',
-  completionCriteria: '上手说明.md 写清用途、第一步和成功标志',
+  completionCriteria: '上手说明.md 写清用途、第一步、书名和心得示例、保存与找回步骤',
   acceptanceCriteria: [{ id: 'C1', method: 'user', required: true, text: '我能按说明写下书名和心得，再次打开能找到这条记录' }]
 }
 export async function walkthrough(existing = false) {
@@ -20,13 +20,15 @@ export async function walkthrough(existing = false) {
     assert.equal(r.kind, 'success', line + ' ' + r.text)
     return r.data
   }
-  await send('setup ' + (existing ? '已有项目' : goal))
-  const start = await h.project()
   const id = existing ? 'W2' : 'W1'
-  const payload = existing ? { op:'add', item } : { op:'edit', item:{ ...item, id } }
-  const { proposalId } = await send('item propose ' + JSON.stringify({...payload, expectedVersion:start.version}))
-  assert.deepEqual(await h.project(), start)
-  await send('item apply ' + JSON.stringify({proposalId}))
+  await send(existing ? 'setup 已有项目' : 'draft ' + JSON.stringify({goal,item}))
+  const start = await h.project()
+  if (existing) {
+    const { proposalId } = await send('item propose ' + JSON.stringify({op:'add',item,expectedVersion:start.version}))
+    assert.deepEqual(await h.project(), start)
+    await send('item apply ' + JSON.stringify({proposalId}))
+  }
+
   const ready = await h.project()
   if (existing) assert.deepEqual(ready.workItems[0],start.workItems[0])
   assert.equal(ready.workItems.at(-1).title,item.title)
@@ -38,34 +40,42 @@ export async function walkthrough(existing = false) {
   // Simulate the host's file write after the real guard has admitted it.
   writeFileSync(join(h.cwd,file),'# 每周读书记录\n用来记下本周的阅读心得。新建 读书记录.md，写一行书名和心得，保存并重新打开。能看到刚才的文字就成功了。')
   assert.match(readFileSync(join(h.cwd,file),'utf8'),/书名和心得/)
-  await send('accept ' + id + ' C1')
+  writeFileSync(join(h.cwd,'读书记录.md'),'小王子｜友谊需要时间。')
+  assert.match(readFileSync(join(h.cwd,'读书记录.md'),'utf8'),/友谊/)
+  await send('discuss')
+  const confirm = async (reuse = '') => send('accept '+id+' C1 --version '+(await h.project()).version+' --verify'+reuse)
+  assert.equal((await confirm()).verification,'unavailable')
   const accepted = await h.project()
   assert.notEqual(accepted.workItems.at(-1).status,'verified')
-  const result = await h.call('guide_verify',{workItemId:id})
-  assert.equal(result.status,'passed',JSON.stringify(result))
+  await send('delegate verify '+id)
+  assert.equal((await confirm(' --reuse')).verification,'passed')
+
   await send('discuss')
   assert.equal(h.state().grant,null)
   const next = diskHarness({cwd:h.cwd,sessionId:'tutorial-return'})
   const done = await next.project()
   assert.equal(done.workItems.at(-1).status,'verified')
   assert.equal(next.state().grant,null)
-  assert.equal((await next.command('add 请一位新人试用说明')).kind,'success')
+  const second = {
+    title:'请一位新人试用说明', why:'找出新人会卡住的地方',
+    completionCriteria:'试读者能独立写入并找回记录',
+    acceptanceCriteria:[{id:'C1',method:'user',text:'我看过试读结果并确认可以独立操作'}]
+  }
+  const proposal = await next.command('item propose '+JSON.stringify({op:'add',item:second,expectedVersion:done.version}))
+  assert.equal(proposal.kind,'success',proposal.text)
+  assert.equal((await next.command('item apply '+JSON.stringify({proposalId:proposal.data.proposalId}))).kind,'success')
   const after = await next.project()
   const stages = {}
   assert.equal(after.workItems.at(-1).status,'todo')
   console.log(id, [start,ready,accepted,done,after].map(s=>[s.version,...s.workItems.map(w=>w.status)]))
   if (!existing) {
-    const w2 = {
-      id:'W2', title:after.workItems.at(-1).title, why:'找出新人会卡住的地方',
-      completionCriteria:'试读者能独立写入并找回记录',
-      acceptanceCriteria:[{id:'C1',method:'user',text:'我看过试读结果并确认可以独立操作'}]
-    }
+    const w2 = { ...second, id:'W2' }
+
     const cmd = async line => {
       const r=await next.command(line)
       assert.equal(r.kind,'success',r.text)
     }
     const edit = async () => cmd('item apply '+JSON.stringify({op:'edit',item:w2,expectedVersion:(await next.project()).version}))
-    await edit()
     stages.edited = await next.project()
     for(const status of ['unmet','met']) {
       await cmd('plan W2')
@@ -75,10 +85,17 @@ export async function walkthrough(existing = false) {
       if(status==='unmet')assert.equal((await next.command('execute W2')).kind,'error')
     }
     w2.completionCriteria+='，并能追加第二条记录'
+    w2.acceptanceCriteria = [
+      {id:'C1',method:'user',required:true,text:'朋友没听提示就写下第一条记录，重开后还能找到'},
+      {id:'C2',method:'user',required:true,text:'朋友在同一文件追加第二条，重开后两条都在'}
+    ]
     await edit()
-    await cmd('plan W2')
-    await cmd('accept W2 C1')
-    assert.equal((await next.call('guide_verify',{workItemId:'W2'})).status,'passed')
+    await cmd('delegate verify W2')
+    for(const cid of ['C1','C2']){
+      await cmd('accept W2 '+cid+' --version '+(await next.project()).version+' --verify')
+      assert.equal((await next.project()).workItems.at(-1).status==='verified',cid==='C2')
+    }
+
     await cmd('discuss')
     stages.reviewed = await next.project()
     assert.deepEqual(stages.reviewed.workItems.map(w=>w.status),['verified','verified'])
@@ -88,8 +105,9 @@ export async function walkthrough(existing = false) {
   return {goal,item,start,ready,accepted,done,after,stages}
 }
 async function checkLongReview(cwd) {
+  const replies = ['discuss','continue']
   const h = diskHarness({cwd,sessionId:'tutorial-long-review',questions:{
-    async ask() { return {questionId:'tutorial',at:Date.now(),status:'answered',choiceId:'continue'} }
+    async ask() { return {questionId:'tutorial',at:Date.now(),status:'answered',choiceId:replies.shift()} }
   }})
   const send = async line => {
     const r = await h.command(line)
@@ -114,8 +132,15 @@ async function checkLongReview(cwd) {
   await send('delegate execute W3')
   assert.equal((await h.call('write',{file_path:path})).status,'guarded')
   assert.equal((await h.call('guide_ask',{kind:'checkpoint',question:'新建长评示例.md，继续吗？',actions:[{tool:'write',path}]})).status,'answered')
+  assert.equal(h.state().mode,'discuss')
+  assert.equal((await h.call('write',{file_path:path})).status,'guarded')
+  await send('delegate execute W3')
+  assert.equal((await h.call('guide_ask',{kind:'checkpoint',question:'只保存改稿，继续吗？',actions:[{tool:'write',path}]})).status,'answered')
   assert.equal((await h.call('write',{file_path:path})).status,'admitted')
   writeFileSync(join(cwd,path),'《小王子》\n随手记：狐狸让我想起老朋友。\n读书会：小王子告别狐狸时，我想起毕业那天。我们也约好了以后再见。')
+  await send('discuss')
+  assert.equal(h.state().delegation,null)
+  await send('delegate verify W3')
   await send('accept W3 C1')
   const review = await h.call('guide_verify',{workItemId:'W3'})
   assert.equal(review.status,'passed',JSON.stringify(review))
@@ -126,7 +151,7 @@ async function checkLongReview(cwd) {
   assert.deepEqual(changed.map(w=>w.verification.status),['stale','stale','passed'])
   for (const workItemId of ['W1','W2']) {
     await send('plan '+workItemId)
-    await send('accept '+workItemId+' C1')
+    await send('accept '+workItemId+(workItemId==='W2'?' C1,C2':' C1'))
     const result=await h.call('guide_verify',{workItemId})
     assert.equal(result.status,'passed',JSON.stringify(result))
     await send('discuss')

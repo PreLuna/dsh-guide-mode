@@ -151,6 +151,10 @@
 2. 看 `criteria`。逐项区分 `passed`、`failed`、`incomplete` 和 `missing`。`missing` 表示本次没有可用证据。先查 `evidenceScope` 的范围和 `unavailable` 的原因，避免误判为从未运行。`criterionEvidence` 中范围外的补充记录最多查最近 32 条，不计入结论。
 3. 看 `effects` 和 `currentState`。检查和验收都可能写入。`projectWrite`、`runtimeWrite` 分别说明项目和会话是否已记录。`recorded` 表示已记录，`not-attempted` 或 `not-recorded` 表示未尝试或未记录，`unconfirmed` 要重新读取核实。通过时项目会写入验收状态，会话还会留下验收回执。
 
+### 面板如何复用人工确认
+
+`accept` 携带的 `--version` 用于核对简报版本。`--verify` 请求在当前权限内汇总全部必需证据，权限不足时可能仅登记人工结果。`--reuse` 要求复用原确认，不能凭简报中的索引补签。面板只为已有记录的人工或审查条目提供复用操作。收到原确认失效的提示后，用户重新检查再提交新的确认。具体示例见[面板命令](COMMANDS.md#面板代发的命令)。
+
 ### 证据何时失效
 
 简报可以索引 `file`、`command`、`session`、`user`、`url` 和 `confirmation` 等证据。自动测试只认绑定的测试回执，人工与审查条目只认用户确认。其他会话的回执也要能在同一工作区追溯到原记录。旧对话截图、手工补的文字和索引本身不能代替回执。

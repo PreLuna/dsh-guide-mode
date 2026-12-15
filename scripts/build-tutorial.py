@@ -73,9 +73,12 @@ for i,f in enumerate(files):
  if 3<=i<=7:
   html=re.sub(r'<table>.*?</table>',mobile_table,html,flags=re.S)
  out+=f'<article id="c{i}"><small>0{i}　/　{titles[i]}</small>'+html+'</article>'
+for chapter in files[1:3]:
+    if re.search(r'/guide-mode|\bguide_[a-z]+', chapter.read_text(encoding='utf8')):
+        raise ValueError('Keep beginner chapters free of manual commands and tool names: '+chapter.name)
 quick = (root / '05-速查.md').read_text(encoding='utf8')
 labs = (root / '06-实验.md').read_text(encoding='utf8')
-for prefix, count in [('A',16), ('B',13), ('N',11)]:
+for prefix, count in [('A',16), ('B',13), ('N',11), ('D',10)]:
     expected = {f'{prefix}{n:02}' for n in range(1,count+1)}
     if prefix in ('A','B') and set(re.findall(rf'\[({prefix}\d\d)\]\(06-实验.md#',quick)) != expected:
         raise ValueError('Review lab links: '+prefix)
@@ -85,7 +88,7 @@ registered = {p.stem.replace('-','_') for p in (root.parent/'guide-preset/tools'
 for material in [quick,labs]:
     if not registered <= set(re.findall(r'guide_[a-z]+',material)):
         raise ValueError('Review model tool coverage')
-figures = set('''01-start 02-select 03-edit 04-preview 05-saved 06-plan 06-execute
+figures = set('''01-start first-draft accept-check two-checks renew revoke 02-select 03-edit 04-preview 05-saved 06-plan 06-execute
 07-done 08-next 09-delegate 10-question 11-proposal start-chat reopen checkpoint
 12-w2 unmet met reviewed 13-options 14-choice 15-changed 16-archive 17-sleep 18-pause lab-git lab-migrate lab-stale'''.split())
 images = {f'配图/{name}.png' for name in figures}
